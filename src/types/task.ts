@@ -1,11 +1,14 @@
 export type Task = {
   id: number;
   title: string;
+  description: string;
   category: string;
   current: number;
   target: number;
   dueDate: string; // YYYY-MM-DD
 };
+
+export type NewTask = Omit<Task, 'id'>;
 
 export function getPercent(task: Task) {
   if (task.target <= 0) return 0;
