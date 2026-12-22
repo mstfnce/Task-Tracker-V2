@@ -25,7 +25,7 @@ export type Colors = {
   danger: string;
 };
 
-export const ACCENTS = ['yellow', 'olive', 'navy', 'chestnut', 'anthracite', 'pomegranate'] as const;
+export const ACCENTS = ['yellow', 'olive', 'navy', 'chestnut', 'anthracite'] as const;
 export type Accent = (typeof ACCENTS)[number];
 
 const INK = '#1C1A12';
@@ -81,14 +81,6 @@ const PALETTES: Record<Accent, Palette> = {
     onColor: WHITE,
     lightDial: [WHITE, '#2F3033'],
     darkAccent: ['#C5C7CC', '#1B1C1F'],
-  },
-  pomegranate: {
-    light: ['#FCF7F7', '#280C0E', '#735254', '#F6E5E6', '#EED9DA'],
-    dark: ['#160D0E', '#F7E7E8', '#BC9EA0', '#261719', '#392426'],
-    color: '#790D16',
-    onColor: WHITE,
-    lightDial: [WHITE, '#790D16'],
-    darkAccent: ['#FF8B91', '#33060A'],
   },
 };
 
