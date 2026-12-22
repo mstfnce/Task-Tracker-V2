@@ -23,7 +23,7 @@ export type Colors = {
   danger: string;
 };
 
-export const ACCENTS = ['yellow', 'blue', 'green', 'coral', 'teal', 'burgundy'] as const;
+export const ACCENTS = ['yellow', 'olive', 'navy', 'chestnut', 'anthracite', 'pomegranate'] as const;
 export type Accent = (typeof ACCENTS)[number];
 
 const INK = '#1C1A12';
@@ -48,45 +48,45 @@ const PALETTES: Record<Accent, Palette> = {
     lightDial: [INK, '#FFD43B'],
     darkAccent: ['#FFD43B', INK],
   },
-  blue: {
-    light: ['#F6F8FD', '#131A2B', '#56617A', '#E8EDF9', '#DDE4F3'],
-    dark: ['#0F131D', '#E9EEFB', '#9CA8C2', '#1A2233', '#28324A'],
-    color: '#2357E0',
+  olive: {
+    light: ['#F8F9F4', '#1C2114', '#5C6350', '#EAEDE0', '#DFE3D2'],
+    dark: ['#11130D', '#EDF0E4', '#A7AE97', '#1D2116', '#2D3323'],
+    color: '#354024',
     onColor: WHITE,
-    lightDial: [WHITE, '#1B45B8'],
-    darkAccent: ['#7EA2FF', '#0D1428'],
+    lightDial: [WHITE, '#354024'],
+    darkAccent: ['#B5C98E', '#1B220E'],
   },
-  green: {
-    light: ['#F6FAF7', '#12231B', '#53685D', '#E6F0EA', '#DAE8E0'],
-    dark: ['#0E1612', '#E6F2EB', '#98B0A3', '#18241D', '#26372D'],
-    color: '#1F6B4A',
+  navy: {
+    light: ['#F5F8FB', '#0E1B2A', '#506176', '#E5EDF5', '#D9E3EE'],
+    dark: ['#0B1119', '#E6EEF8', '#96A6BA', '#141D2A', '#222F41'],
+    color: '#123458',
     onColor: WHITE,
-    lightDial: [WHITE, '#17543A'],
-    darkAccent: ['#5FD39B', '#08231A'],
+    lightDial: [WHITE, '#123458'],
+    darkAccent: ['#8FB8E8', '#081A2E'],
   },
-  coral: {
-    light: ['#FFF8F5', '#2A1610', '#7A5D54', '#FBE9E3', '#F4DDD5'],
-    dark: ['#171110', '#F8E9E4', '#BDA29A', '#271B18', '#3A2824'],
-    color: '#FF6B4A',
-    onColor: '#2A1610',
-    lightDial: ['#2A1610', '#FF8A6E'],
-    darkAccent: ['#FF8266', '#2A1008'],
-  },
-  teal: {
-    light: ['#F4FAFA', '#0F2426', '#4E6A6D', '#E2F0F1', '#D5E8EA'],
-    dark: ['#0C1516', '#E2F4F5', '#93B2B5', '#162426', '#24383A'],
-    color: '#0F7C86',
+  chestnut: {
+    light: ['#FBF7F6', '#260F0F', '#705554', '#F2E6E4', '#EADBD8'],
+    dark: ['#150E0E', '#F4E8E6', '#B9A09D', '#241817', '#362523'],
+    color: '#4A1414',
     onColor: WHITE,
-    lightDial: [WHITE, '#0B626A'],
-    darkAccent: ['#4FD1D9', '#052326'],
+    lightDial: [WHITE, '#4A1414'],
+    darkAccent: ['#F0A29C', '#2E0A0A'],
   },
-  burgundy: {
-    light: ['#FCF7F8', '#2A1119', '#745861', '#F4E6EA', '#EDDADE'],
-    dark: ['#170F12', '#F6E6EA', '#BB9EA6', '#271A1F', '#3A272E'],
-    color: '#8E2445',
+  anthracite: {
+    light: ['#F7F7F6', '#1A1B1D', '#5F6166', '#EBEBEA', '#E0E0DE'],
+    dark: ['#0F1011', '#ECECED', '#A3A5AA', '#1C1D20', '#2C2E32'],
+    color: '#2F3033',
     onColor: WHITE,
-    lightDial: [WHITE, '#751C38'],
-    darkAccent: ['#FF8FAB', '#2C0914'],
+    lightDial: [WHITE, '#2F3033'],
+    darkAccent: ['#C5C7CC', '#1B1C1F'],
+  },
+  pomegranate: {
+    light: ['#FCF7F7', '#280C0E', '#735254', '#F6E5E6', '#EED9DA'],
+    dark: ['#160D0E', '#F7E7E8', '#BC9EA0', '#261719', '#392426'],
+    color: '#790D16',
+    onColor: WHITE,
+    lightDial: [WHITE, '#790D16'],
+    darkAccent: ['#FF8B91', '#33060A'],
   },
 };
 
@@ -96,7 +96,8 @@ export function getColors(accent: Accent, isDark: boolean): Colors {
   const palette = PALETTES[accent];
   const [background, text, muted, soft, border] = isDark ? palette.dark : palette.light;
   const [main, onMain] = isDark ? palette.darkAccent : [palette.color, palette.onColor];
-  const [dial, onDial] = isDark ? palette.darkAccent : palette.lightDial;
+  // Koyu temada daire beyaz; yazı temanın rengi (sarı beyazda okunmadığı için siyah).
+  const [dial, onDial] = isDark ? [WHITE, accent === 'yellow' ? INK : palette.color] : palette.lightDial;
   // Açık sarı zeminde sarı okunmaz; orada koyu öğeler siyah kalır.
   const [strong, onStrong] = !isDark && accent === 'yellow' ? palette.lightDial : [main, onMain];
   const hero = isDark ? soft : palette.color;
