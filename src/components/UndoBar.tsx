@@ -24,9 +24,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 12,
-    backgroundColor: '#333333',
+    backgroundColor: '#3A363A',
   },
   text: { flex: 1, fontSize: 15, color: '#FFFFFF' },
   button: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' },
-  buttonText: { fontSize: 15, fontWeight: 'bold', color: '#FFFFFF' },
+  buttonText: { fontSize: 15, fontWeight: 'bold', color: '#8AB8FF' },
 });

@@ -19,7 +19,7 @@ import {
   getTask,
   setStepDone,
 } from '../../../db/tasks';
-import { categoryColors, doneFill, onColor, type Colors } from '../../../theme/colors';
+import type { Colors } from '../../../theme/colors';
 import { getPercent, isCompleted, isOverdue, type Note, type ProgressEntry, type Step, type Task } from '../../../types/task';
 import { formatDate, formatTimestamp, toIsoDate } from '../../../utils/date';
 import { parseWholeNumber } from '../../../utils/number';
@@ -115,7 +115,7 @@ export default function TaskDetailScreen() {
             <Text style={[styles.link, styles.edit]}>{t('edit')}</Text>
           </Pressable>
           <Pressable onPress={handleDelete} accessibilityRole="button" hitSlop={12}>
-            <Text style={[styles.link, styles.remove]}>{t('delete')}</Text>
+            <Text style={styles.link}>{t('delete')}</Text>
           </Pressable>
         </View>
 
@@ -132,8 +132,8 @@ export default function TaskDetailScreen() {
                 <Text style={styles.info}>
                   {task.current}/{task.target}
                 </Text>
-                <Text style={[styles.category, { backgroundColor: categoryColors[task.category] }]}>{t(task.category)}</Text>
-                <Text style={[styles.percent, completed && styles.percentDone]}>{percent}%</Text>
+                <Text style={styles.info}>{t(task.category)}</Text>
+                <Text style={styles.percent}>{percent}%</Text>
               </View>
             </View>
             {steps.map((step) => (
@@ -239,9 +239,8 @@ const createStyles = (colors: Colors) =>
   StyleSheet.create({
     flex: { flex: 1 },
     actions: { flexDirection: 'row', justifyContent: 'space-between', padding: 16 },
-    link: { fontSize: 18, color: colors.muted },
-    edit: { color: colors.text },
-    remove: { color: colors.danger },
+    link: { fontSize: 18, color: colors.danger },
+    edit: { color: colors.success },
     content: { paddingHorizontal: 24, paddingBottom: 32, gap: 16 },
     heading: { marginTop: 8, fontSize: 30, fontWeight: 'bold', color: colors.text },
     group: {
@@ -254,11 +253,9 @@ const createStyles = (colors: Colors) =>
     groupTitle: { padding: 12, fontSize: 18, fontWeight: 'bold', color: colors.text },
     groupBody: { padding: 12, gap: 12 },
     divider: { borderTopWidth: 1, borderTopColor: colors.border },
-    row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    row: { flexDirection: 'row', justifyContent: 'space-between' },
     info: { fontSize: 15, color: colors.muted },
-    percent: { fontSize: 15, color: colors.text },
-    percentDone: { fontWeight: 'bold', color: colors.success },
-    category: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 9, overflow: 'hidden', color: onColor },
+    percent: { fontSize: 15, color: colors.success },
     bodyText: { fontSize: 16, color: colors.text },
     overdue: { fontWeight: 'bold', color: colors.danger },
     step: { minHeight: 48, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -271,8 +268,8 @@ const createStyles = (colors: Colors) =>
       borderColor: colors.muted,
       borderRadius: 6,
     },
-    checkboxDone: { borderColor: doneFill, backgroundColor: doneFill },
-    check: { fontSize: 14, lineHeight: 18, fontWeight: 'bold', color: onColor },
+    checkboxDone: { borderColor: '#237A27', backgroundColor: '#237A27' },
+    check: { fontSize: 14, lineHeight: 18, fontWeight: 'bold', color: '#FFFFFF' },
     stepText: { flex: 1, fontSize: 16, color: colors.text },
     stepDone: { color: colors.muted, textDecorationLine: 'line-through' },
     controls: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -303,11 +300,11 @@ const createStyles = (colors: Colors) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: 12,
-      backgroundColor: colors.accent,
+      backgroundColor: colors.button,
     },
-    buttonText: { fontSize: 16, fontWeight: 'bold', color: colors.onAccent },
+    buttonText: { fontSize: 16, fontWeight: 'bold', color: '#FFFFFF' },
     disabled: { opacity: 0.4 },
-    error: { fontSize: 14, fontWeight: 'bold', color: colors.danger },
+    error: { fontSize: 14, color: colors.danger },
     // Yaklaşık 4,5 satır: yarım görünen satır devamı olduğunu belli eder.
     history: { maxHeight: 208 },
     historyRow: { padding: 12, flexDirection: 'row', justifyContent: 'space-between' },

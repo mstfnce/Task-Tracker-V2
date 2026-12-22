@@ -1,6 +1,6 @@
 # Task Tracker
 
-A goal and task tracker built with React Native, Expo and TypeScript. It is a ground-up rewrite of my earlier [Java Android app](https://github.com/mstfnce/Task-Tracker-App), keeping its layout with a new monochrome design.
+A goal and task tracker built with React Native, Expo and TypeScript. It is a ground-up rewrite of my earlier [Java Android app](https://github.com/mstfnce/Task-Tracker-App), keeping its visual style.
 
 <p>
   <img src="docs/screenshots/home.jpg" width="200" alt="Home screen, light theme" />

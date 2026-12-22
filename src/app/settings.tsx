@@ -44,7 +44,7 @@ const createStyles = (colors: Colors) =>
   StyleSheet.create({
     container: { flex: 1 },
     actions: { flexDirection: 'row', padding: 16 },
-    back: { fontSize: 18, color: colors.muted },
+    back: { fontSize: 18, color: colors.danger },
     content: { paddingHorizontal: 24 },
     heading: { marginTop: 8, fontSize: 30, fontWeight: 'bold', color: colors.text },
     section: { marginTop: 24, marginBottom: 8, fontSize: 14, color: colors.muted },

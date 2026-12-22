@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useSettings, useThemedStyles } from '../context/SettingsContext';
-import { categoryColors, doneFill, onColor, type Colors } from '../theme/colors';
+import type { Colors } from '../theme/colors';
 import { getPercent, isCompleted, isOverdue, type Task } from '../types/task';
 import { formatDate, toIsoDate } from '../utils/date';
 import { ProgressBar } from './ProgressBar';
@@ -12,7 +12,6 @@ export function TaskCard({ task, onPress, onIncrement }: Props) {
   const styles = useThemedStyles(createStyles);
   const { language, t } = useSettings();
   const percent = getPercent(task);
-  const completed = isCompleted(task);
   const overdue = isOverdue(task, toIsoDate(new Date()));
 
   return (
@@ -22,7 +21,7 @@ export function TaskCard({ task, onPress, onIncrement }: Props) {
           <Text style={styles.title} numberOfLines={1}>
             {task.title}
           </Text>
-          <Text style={[styles.category, { backgroundColor: categoryColors[task.category] }]}>{t(task.category)}</Text>
+          <Text style={styles.category}>{t(task.category)}</Text>
         </View>
         <ProgressBar percent={percent} />
         <View style={styles.row}>
@@ -33,11 +32,11 @@ export function TaskCard({ task, onPress, onIncrement }: Props) {
             {overdue ? `${t('overdue')} · ` : ''}
             {formatDate(task.dueDate, language)}
           </Text>
-          <Text style={[styles.percent, completed && styles.percentDone]}>{percent}%</Text>
+          <Text style={styles.percent}>{percent}%</Text>
         </View>
       </Pressable>
-      {completed ? (
-        <View style={[styles.side, styles.done]} accessible accessibilityRole="image" accessibilityLabel={t('completed')}>
+      {isCompleted(task) ? (
+        <View style={styles.side} accessible accessibilityRole="image" accessibilityLabel={t('completed')}>
           <Text style={styles.doneText}>✓</Text>
         </View>
       ) : task.kind === 'count' ? (
@@ -75,12 +74,12 @@ const createStyles = (colors: Colors) =>
       paddingVertical: 4,
       borderRadius: 9,
       overflow: 'hidden',
-      color: onColor,
+      color: '#FFFFFF',
+      backgroundColor: colors.category,
     },
     info: { fontSize: 14, color: colors.muted },
     overdue: { fontWeight: 'bold', color: colors.danger },
-    percent: { fontSize: 14, color: colors.text },
-    percentDone: { fontWeight: 'bold', color: colors.success },
+    percent: { fontSize: 14, color: colors.success },
     // Sağ sütun her kartta aynı genişlikte: tik, +1 veya detay oku.
     side: {
       width: 48,
@@ -91,9 +90,8 @@ const createStyles = (colors: Colors) =>
       borderRadius: 24,
       backgroundColor: colors.chip,
     },
-    incrementText: { fontSize: 16, fontWeight: 'bold', color: colors.text },
-    done: { backgroundColor: doneFill },
-    doneText: { fontSize: 22, fontWeight: 'bold', color: onColor },
+    incrementText: { fontSize: 16, fontWeight: 'bold', color: colors.success },
+    doneText: { fontSize: 22, fontWeight: 'bold', color: colors.success },
     open: { backgroundColor: 'transparent' },
     openText: { fontSize: 28, color: colors.muted },
   });

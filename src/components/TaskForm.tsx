@@ -15,7 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useSettings, useThemedStyles } from '../context/SettingsContext';
-import { categoryColors, onColor, type Colors } from '../theme/colors';
+import type { Colors } from '../theme/colors';
 import { CATEGORIES, type Category, type TaskInput, type TaskKind } from '../types/task';
 import { formatDate, parseIsoDate, toIsoDate } from '../utils/date';
 import { parseWholeNumber } from '../utils/number';
@@ -123,7 +123,7 @@ export function TaskForm({ initial, onCancel, onSave }: Props) {
                 return (
                   <Pressable
                     key={item}
-                    style={[styles.chip, selected && { backgroundColor: categoryColors[item] }]}
+                    style={[styles.chip, selected && styles.chipSelected]}
                     onPress={() => setCategory(item)}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
@@ -267,8 +267,8 @@ const createStyles = (colors: Colors) =>
   StyleSheet.create({
     flex: { flex: 1 },
     actions: { flexDirection: 'row', justifyContent: 'space-between', padding: 16 },
-    cancel: { fontSize: 18, color: colors.muted },
-    save: { fontSize: 18, fontWeight: 'bold', color: colors.text },
+    cancel: { fontSize: 18, color: colors.danger },
+    save: { fontSize: 18, color: colors.success },
     content: { paddingHorizontal: 24, paddingBottom: 32 },
     heading: { marginTop: 8, fontSize: 30, fontWeight: 'bold', color: colors.text },
     section: { marginTop: 24, marginBottom: 8, fontSize: 14, color: colors.muted },
@@ -285,8 +285,9 @@ const createStyles = (colors: Colors) =>
     note: { minHeight: 80, textAlignVertical: 'top' },
     categories: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 10 },
     chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 9, backgroundColor: colors.chip },
+    chipSelected: { backgroundColor: colors.category },
     chipText: { fontSize: 14, color: colors.text },
-    chipTextSelected: { color: onColor },
+    chipTextSelected: { color: '#FFFFFF' },
     dateRow: {
       minHeight: 48,
       paddingHorizontal: 12,
@@ -302,6 +303,6 @@ const createStyles = (colors: Colors) =>
     removeStep: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
     removeText: { fontSize: 24, color: colors.danger },
     addStep: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
-    addStepText: { fontSize: 16, color: colors.text },
-    error: { marginTop: 6, fontSize: 14, fontWeight: 'bold', color: colors.danger },
+    addStepText: { fontSize: 16, color: colors.success },
+    error: { marginTop: 6, fontSize: 14, color: colors.danger },
   });
