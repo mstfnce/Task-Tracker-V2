@@ -219,12 +219,14 @@ export default function TaskDetailScreen() {
           {task.kind === 'count' && history.length > 0 && (
             <View style={styles.group}>
               <Text style={styles.groupTitle}>{t('history')}</Text>
-              {history.map((entry) => (
-                <View key={entry.id} style={[styles.historyRow, styles.divider]}>
-                  <Text style={styles.bodyText}>{entry.amount > 0 ? `+${entry.amount}` : `−${-entry.amount}`}</Text>
-                  <Text style={styles.info}>{formatTimestamp(entry.createdAt, language)}</Text>
-                </View>
-              ))}
+              <ScrollView style={[styles.history, styles.divider]} nestedScrollEnabled persistentScrollbar>
+                {history.map((entry, index) => (
+                  <View key={entry.id} style={[styles.historyRow, index > 0 && styles.divider]}>
+                    <Text style={styles.bodyText}>{entry.amount > 0 ? `+${entry.amount}` : `−${-entry.amount}`}</Text>
+                    <Text style={styles.info}>{formatTimestamp(entry.createdAt, language)}</Text>
+                  </View>
+                ))}
+              </ScrollView>
             </View>
           )}
         </ScrollView>
@@ -303,5 +305,7 @@ const createStyles = (colors: Colors) =>
     buttonText: { fontSize: 16, fontWeight: 'bold', color: '#FFFFFF' },
     disabled: { opacity: 0.4 },
     error: { fontSize: 14, color: colors.danger },
+    // Yaklaşık 4,5 satır: yarım görünen satır devamı olduğunu belli eder.
+    history: { maxHeight: 208 },
     historyRow: { padding: 12, flexDirection: 'row', justifyContent: 'space-between' },
   });

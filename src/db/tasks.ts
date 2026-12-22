@@ -40,7 +40,7 @@ export async function getSteps(db: SQLiteDatabase, taskId: number): Promise<Step
 export function getRecentProgress(db: SQLiteDatabase, taskId: number) {
   return db.getAllAsync<ProgressEntry>(
     `SELECT id, amount, created_at AS createdAt
-     FROM progress_entries WHERE task_id = ? ORDER BY id DESC LIMIT 10`,
+     FROM progress_entries WHERE task_id = ? ORDER BY id DESC LIMIT 100`,
     taskId
   );
 }
