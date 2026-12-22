@@ -16,6 +16,7 @@ A goal and task tracker built with React Native, Expo and TypeScript. It is a gr
 - Two kinds of tasks: a numeric target, or a list of steps
 - Add progress from the list with one tap, or enter an amount on the detail screen
 - Dated progress history for numeric tasks
+- Dated notes on each task
 - Filter by status; sort by due date, progress or newest
 - Overdue tasks are highlighted
 - Undo after deleting a task

@@ -47,6 +47,7 @@ export function TaskForm({ initial, onCancel, onSave }: Props) {
   );
   const nextKey = useRef(steps.length);
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? '');
+  const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [showPicker, setShowPicker] = useState(false);
   const saving = useRef(false); // Save'e çift basınca iki kayıt oluşmasın
@@ -79,6 +80,7 @@ export function TaskForm({ initial, onCancel, onSave }: Props) {
         target: targetNumber,
         steps: kind === 'steps' ? filledSteps : [],
         dueDate,
+        note: note.trim(),
       });
     } catch (e) {
       console.error('Görev kaydedilemedi', e);
@@ -237,6 +239,24 @@ export function TaskForm({ initial, onCancel, onSave }: Props) {
               onDismiss={() => setShowPicker(false)}
             />
           )}
+
+          {/* Sonraki notlar detay ekranından eklenir. */}
+          {!initial && (
+            <>
+              <Text style={styles.section}>{t('noteSection')}</Text>
+              <View style={styles.group}>
+                <TextInput
+                  style={[styles.input, styles.note]}
+                  value={note}
+                  onChangeText={setNote}
+                  placeholder={t('writeNote')}
+                  placeholderTextColor={colors.muted}
+                  accessibilityLabel={t('writeNote')}
+                  multiline
+                />
+              </View>
+            </>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -262,6 +282,7 @@ const createStyles = (colors: Colors) =>
     divider: { borderTopWidth: 1, borderTopColor: colors.border },
     input: { minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, color: colors.text },
     description: { minHeight: 112, textAlignVertical: 'top' },
+    note: { minHeight: 80, textAlignVertical: 'top' },
     categories: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 10 },
     chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 9, backgroundColor: colors.chip },
     chipSelected: { backgroundColor: colors.category },

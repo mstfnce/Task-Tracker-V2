@@ -46,6 +46,16 @@ const MIGRATIONS = [
     value TEXT NOT NULL
   );
   `,
+  `
+  CREATE TABLE notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE INDEX idx_notes_task_id ON notes (task_id);
+  `,
 ];
 
 export async function initDatabase(db: SQLiteDatabase) {

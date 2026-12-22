@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { ProgressEntry, Step, Task, TaskInput } from '../types/task';
+import type { Note, ProgressEntry, Step, Task, TaskInput } from '../types/task';
 
 const SELECT_TASKS = `
   SELECT
@@ -45,6 +45,21 @@ export function getRecentProgress(db: SQLiteDatabase, taskId: number) {
   );
 }
 
+export function getNotes(db: SQLiteDatabase, taskId: number) {
+  return db.getAllAsync<Note>(
+    'SELECT id, text, created_at AS createdAt FROM notes WHERE task_id = ? ORDER BY id DESC',
+    taskId
+  );
+}
+
+export async function addNote(db: SQLiteDatabase, taskId: number, text: string) {
+  await db.runAsync('INSERT INTO notes (task_id, text) VALUES (?, ?)', taskId, text);
+}
+
+export async function deleteNote(db: SQLiteDatabase, id: number) {
+  await db.runAsync('DELETE FROM notes WHERE id = ?', id);
+}
+
 // Adımlı görevin hedefi adım sayısından hesaplanır; sütun boş kalamadığı için 1 yazılır.
 const storedTarget = (task: TaskInput) => (task.kind === 'steps' ? 1 : task.target);
 
@@ -67,6 +82,7 @@ export async function insertTaskRows(db: SQLiteDatabase, task: TaskInput) {
       position
     );
   }
+  if (task.note) await addNote(db, lastInsertRowId, task.note);
   return lastInsertRowId;
 }
 

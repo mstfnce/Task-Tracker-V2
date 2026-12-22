@@ -16,8 +16,11 @@ export type Step = { id: number; title: string; done: boolean };
 
 export type ProgressEntry = { id: number; amount: number; createdAt: string };
 
+export type Note = { id: number; text: string; createdAt: string };
+
 export type TaskInput = Omit<Task, 'id' | 'current'> & {
   steps: { id?: number; title: string }[];
+  note?: string; // yalnızca oluştururken yazılan ilk not
 };
 
 export const CATEGORIES = ['Personal', 'Work', 'Health', 'Education'] as const;

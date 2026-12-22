@@ -6,14 +6,25 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProgressBar } from '../../../components/ProgressBar';
 import { TaskNotFound } from '../../../components/TaskNotFound';
+import { TaskNotes } from '../../../components/TaskNotes';
 import { useSettings, useThemedStyles } from '../../../context/SettingsContext';
-import { addProgress, deleteTask, getRecentProgress, getSteps, getTask, setStepDone } from '../../../db/tasks';
+import {
+  addNote,
+  addProgress,
+  deleteNote,
+  deleteTask,
+  getNotes,
+  getRecentProgress,
+  getSteps,
+  getTask,
+  setStepDone,
+} from '../../../db/tasks';
 import type { Colors } from '../../../theme/colors';
-import { getPercent, isCompleted, isOverdue, type ProgressEntry, type Step, type Task } from '../../../types/task';
+import { getPercent, isCompleted, isOverdue, type Note, type ProgressEntry, type Step, type Task } from '../../../types/task';
 import { formatDate, formatTimestamp, toIsoDate } from '../../../utils/date';
 import { parseWholeNumber } from '../../../utils/number';
 
-type Details = { task: Task; steps: Step[]; history: ProgressEntry[] };
+type Details = { task: Task; steps: Step[]; history: ProgressEntry[]; notes: Note[] };
 
 export default function TaskDetailScreen() {
   const db = useSQLiteContext();
@@ -31,7 +42,12 @@ export default function TaskDetailScreen() {
     try {
       const task = await getTask(db, taskId);
       setDetails(
-        task && { task, steps: await getSteps(db, taskId), history: await getRecentProgress(db, taskId) }
+        task && {
+          task,
+          steps: await getSteps(db, taskId),
+          history: await getRecentProgress(db, taskId),
+          notes: await getNotes(db, taskId),
+        }
       );
     } catch (e) {
       console.error('Görev okunamadı', e);
@@ -48,19 +64,22 @@ export default function TaskDetailScreen() {
   if (details === undefined) return null;
   if (details === null) return <TaskNotFound />;
 
-  const { task, steps, history } = details;
+  const { task, steps, history, notes } = details;
   const percent = getPercent(task);
   const completed = isCompleted(task);
   const overdue = isOverdue(task, toIsoDate(new Date()));
 
   const change = async (action: () => Promise<void>) => {
+    let saved = false;
     try {
       await action();
+      saved = true;
     } catch (e) {
       console.error('Değişiklik kaydedilemedi', e);
       Alert.alert(t('failed'));
     }
     await load();
+    return saved;
   };
 
   const handleAddAmount = async () => {
@@ -190,6 +209,12 @@ export default function TaskDetailScreen() {
               {overdue ? ` · ${t('overdue')}` : ''}
             </Text>
           </View>
+
+          <TaskNotes
+            notes={notes}
+            onAdd={(text) => change(() => addNote(db, taskId, text))}
+            onDelete={(noteId) => change(() => deleteNote(db, noteId))}
+          />
 
           {task.kind === 'count' && history.length > 0 && (
             <View style={styles.group}>
