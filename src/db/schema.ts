@@ -1,11 +1,13 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { sampleTasks } from '../data/sampleTasks';
-import { addProgress, insertTask } from './tasks';
+import { addProgress, insertTaskRows, purgeDeletedTasks } from './tasks';
 
 export const DATABASE_NAME = 'task-tracker.db';
 
-const CREATE_TABLES = `
+// Yayınlanmış bir adım değiştirilmez; şema değişikliği listenin sonuna eklenir.
+const MIGRATIONS = [
+  `
   CREATE TABLE tasks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
@@ -24,7 +26,27 @@ const CREATE_TABLES = `
   );
 
   CREATE INDEX idx_progress_entries_task_id ON progress_entries (task_id);
-`;
+  `,
+  `
+  ALTER TABLE tasks ADD COLUMN kind TEXT NOT NULL DEFAULT 'count' CHECK (kind IN ('count', 'steps'));
+  ALTER TABLE tasks ADD COLUMN deleted_at TEXT;
+
+  CREATE TABLE steps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    done_at TEXT
+  );
+
+  CREATE INDEX idx_steps_task_id ON steps (task_id);
+
+  CREATE TABLE settings (
+    key TEXT PRIMARY KEY NOT NULL,
+    value TEXT NOT NULL
+  );
+  `,
+];
 
 export async function initDatabase(db: SQLiteDatabase) {
   await db.execAsync('PRAGMA journal_mode = WAL');
@@ -34,17 +56,20 @@ export async function initDatabase(db: SQLiteDatabase) {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const version = row?.user_version ?? 0;
 
-  if (version < 1) {
+  if (version < MIGRATIONS.length) {
     await db.withTransactionAsync(async () => {
-      await db.execAsync(CREATE_TABLES);
-      // Örnek görevler yalnızca geliştirme sırasında eklenir.
-      if (__DEV__) {
+      for (const migration of MIGRATIONS.slice(version)) await db.execAsync(migration);
+      // Örnek görevler yalnızca geliştirme sırasında, boş veritabanına eklenir.
+      if (__DEV__ && version === 0) {
         for (const task of sampleTasks) {
-          const id = await insertTask(db, task);
+          const id = await insertTaskRows(db, { ...task, steps: [...task.steps] });
           await addProgress(db, id, task.current);
         }
       }
-      await db.execAsync('PRAGMA user_version = 1');
+      await db.execAsync(`PRAGMA user_version = ${MIGRATIONS.length}`);
     });
   }
+
+  // Geri alma süresi dolmadan uygulama kapandıysa silme burada tamamlanır.
+  await purgeDeletedTasks(db);
 }

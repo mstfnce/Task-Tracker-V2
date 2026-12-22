@@ -10,7 +10,6 @@ export default function NewTaskScreen() {
 
   return (
     <TaskForm
-      heading="New Task"
       onCancel={() => router.back()}
       onSave={async (values) => {
         await insertTask(db, values);

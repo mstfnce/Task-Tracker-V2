@@ -1,12 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TaskForm } from '../../../components/TaskForm';
-import { getTask, updateTask } from '../../../db/tasks';
-import type { Task } from '../../../types/task';
+import { TaskNotFound } from '../../../components/TaskNotFound';
+import { getSteps, getTask, updateTask } from '../../../db/tasks';
+import type { TaskInput } from '../../../types/task';
 
 export default function EditTaskScreen() {
   const db = useSQLiteContext();
@@ -14,34 +13,25 @@ export default function EditTaskScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const taskId = Number(id);
   // undefined: yükleniyor, null: bulunamadı
-  const [task, setTask] = useState<Task | null | undefined>(undefined);
+  const [initial, setInitial] = useState<TaskInput | null | undefined>(undefined);
 
   useEffect(() => {
-    getTask(db, taskId)
-      .then(setTask)
-      .catch((e) => {
-        console.error('Görev okunamadı', e);
-        setTask(null);
-      });
+    const load = async () => {
+      const task = await getTask(db, taskId);
+      setInitial(task && { ...task, steps: await getSteps(db, taskId) });
+    };
+    load().catch((e) => {
+      console.error('Görev okunamadı', e);
+      setInitial(null);
+    });
   }, [db, taskId]);
 
-  if (task === undefined) return null;
-
-  if (task === null) {
-    return (
-      <SafeAreaView style={styles.notFound}>
-        <Text>Task not found</Text>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={12}>
-          <Text style={styles.back}>Back</Text>
-        </Pressable>
-      </SafeAreaView>
-    );
-  }
+  if (initial === undefined) return null;
+  if (initial === null) return <TaskNotFound />;
 
   return (
     <TaskForm
-      heading="Edit Task"
-      initial={task}
+      initial={initial}
       onCancel={() => router.back()}
       onSave={async (values) => {
         await updateTask(db, taskId, values);
@@ -50,8 +40,3 @@ export default function EditTaskScreen() {
     />
   );
 }
-
-const styles = StyleSheet.create({
-  notFound: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
-  back: { fontSize: 18, color: '#CC2F2F' },
-});

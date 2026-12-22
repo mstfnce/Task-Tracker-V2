@@ -14,23 +14,38 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CATEGORIES, type TaskInput } from '../types/task';
+import { useSettings, useThemedStyles } from '../context/SettingsContext';
+import type { Colors } from '../theme/colors';
+import { CATEGORIES, type Category, type TaskInput, type TaskKind } from '../types/task';
 import { formatDate, parseIsoDate, toIsoDate } from '../utils/date';
+import { parseWholeNumber } from '../utils/number';
+import { SegmentedControl } from './SegmentedControl';
 
 type Props = {
-  heading: string;
   initial?: TaskInput;
   onCancel: () => void;
   onSave: (values: TaskInput) => Promise<void>;
 };
 
-type Errors = { title?: string; target?: string; dueDate?: string };
+type Errors = { title?: boolean; target?: boolean; steps?: boolean; dueDate?: boolean };
 
-export function TaskForm({ heading, initial, onCancel, onSave }: Props) {
+// key yalnızca listedeki satırı ayırt eder; id veritabanındaki adımı gösterir.
+type StepDraft = { key: number; id?: number; title: string };
+
+export function TaskForm({ initial, onCancel, onSave }: Props) {
+  const styles = useThemedStyles(createStyles);
+  const { colors, isDark, language, t } = useSettings();
+  const [kind, setKind] = useState<TaskKind>(initial?.kind ?? 'count');
   const [title, setTitle] = useState(initial?.title ?? '');
-  const [category, setCategory] = useState(initial?.category ?? CATEGORIES[0]);
+  const [category, setCategory] = useState<Category>(initial?.category ?? CATEGORIES[0]);
   const [description, setDescription] = useState(initial?.description ?? '');
-  const [target, setTarget] = useState(initial ? String(initial.target) : '');
+  const [target, setTarget] = useState(initial?.kind === 'count' ? String(initial.target) : '');
+  const [steps, setSteps] = useState<StepDraft[]>(() =>
+    initial?.steps.length
+      ? initial.steps.map(({ id, title: stepTitle }, key) => ({ key, id, title: stepTitle }))
+      : [{ key: 0, title: '' }]
+  );
+  const nextKey = useRef(steps.length);
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? '');
   const [errors, setErrors] = useState<Errors>({});
   const [showPicker, setShowPicker] = useState(false);
@@ -40,28 +55,34 @@ export function TaskForm({ heading, initial, onCancel, onSave }: Props) {
     if (saving.current) return;
 
     const cleanTitle = title.trim();
-    const cleanTarget = target.trim();
-    const targetNumber = /^\d+$/.test(cleanTarget) ? Number(cleanTarget) : 0;
+    const targetNumber = parseWholeNumber(target);
+    const filledSteps = steps
+      .map(({ id, title: stepTitle }) => ({ id, title: stepTitle.trim() }))
+      .filter((step) => step.title !== '');
 
-    const nextErrors: Errors = {};
-    if (!cleanTitle) nextErrors.title = 'Enter a title';
-    if (targetNumber < 1) nextErrors.target = 'Enter a whole number greater than 0';
-    if (!dueDate) nextErrors.dueDate = 'Choose a due date';
+    const nextErrors: Errors = {
+      title: !cleanTitle,
+      target: kind === 'count' && targetNumber < 1,
+      steps: kind === 'steps' && filledSteps.length === 0,
+      dueDate: !dueDate,
+    };
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.values(nextErrors).some(Boolean)) return;
 
     saving.current = true;
     try {
       await onSave({
+        kind,
         title: cleanTitle,
         category,
         description: description.trim(),
         target: targetNumber,
+        steps: kind === 'steps' ? filledSteps : [],
         dueDate,
       });
     } catch (e) {
       console.error('Görev kaydedilemedi', e);
-      Alert.alert('Task not saved', 'Something went wrong. Please try again.');
+      Alert.alert(t('failed'));
       saving.current = false; // başarılıysa ekran kapanıyor, kilit açılmaz
     }
   };
@@ -71,27 +92,27 @@ export function TaskForm({ heading, initial, onCancel, onSave }: Props) {
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <View style={styles.actions}>
           <Pressable onPress={onCancel} accessibilityRole="button" hitSlop={12}>
-            <Text style={styles.cancel}>Cancel</Text>
+            <Text style={styles.cancel}>{t('cancel')}</Text>
           </Pressable>
           <Pressable onPress={handleSave} accessibilityRole="button" hitSlop={12}>
-            <Text style={styles.save}>Save</Text>
+            <Text style={styles.save}>{t('save')}</Text>
           </Pressable>
         </View>
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.heading} accessibilityRole="header">
-            {heading}
+            {t(initial ? 'editTask' : 'newTask')}
           </Text>
 
-          <Text style={styles.section}>TASK DETAILS</Text>
+          <Text style={styles.section}>{t('taskDetails')}</Text>
           <View style={styles.group}>
             <TextInput
               style={styles.input}
               value={title}
               onChangeText={setTitle}
-              placeholder="Title"
-              placeholderTextColor="#767676"
-              accessibilityLabel="Title"
+              placeholder={t('title')}
+              placeholderTextColor={colors.muted}
+              accessibilityLabel={t('title')}
               maxLength={80}
             />
             <View style={[styles.categories, styles.divider]}>
@@ -105,7 +126,7 @@ export function TaskForm({ heading, initial, onCancel, onSave }: Props) {
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                   >
-                    <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{item}</Text>
+                    <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{t(item)}</Text>
                   </Pressable>
                 );
               })}
@@ -114,26 +135,79 @@ export function TaskForm({ heading, initial, onCancel, onSave }: Props) {
               style={[styles.input, styles.description, styles.divider]}
               value={description}
               onChangeText={setDescription}
-              placeholder="Description"
-              placeholderTextColor="#767676"
-              accessibilityLabel="Description"
+              placeholder={t('description')}
+              placeholderTextColor={colors.muted}
+              accessibilityLabel={t('description')}
               multiline
             />
           </View>
-          {errors.title && <Text style={styles.error}>{errors.title}</Text>}
+          {errors.title && <Text style={styles.error}>{t('titleRequired')}</Text>}
 
-          <Text style={styles.section}>TARGET</Text>
+          <Text style={styles.section}>{t('target')}</Text>
+          {/* Tür sonradan değişmez, girilmiş ilerleme anlamını yitirmesin. */}
+          {!initial && (
+            <View style={styles.kind}>
+              <SegmentedControl<TaskKind>
+                options={[
+                  { key: 'count', label: t('kind_count') },
+                  { key: 'steps', label: t('kind_steps') },
+                ]}
+                value={kind}
+                onChange={setKind}
+              />
+            </View>
+          )}
           <View style={styles.group}>
-            <TextInput
-              style={styles.input}
-              value={target}
-              onChangeText={setTarget}
-              placeholder="Target Amount"
-              placeholderTextColor="#767676"
-              accessibilityLabel="Target Amount"
-              keyboardType="number-pad"
-              maxLength={6}
-            />
+            {kind === 'count' ? (
+              <TextInput
+                style={styles.input}
+                value={target}
+                onChangeText={setTarget}
+                placeholder={t('targetAmount')}
+                placeholderTextColor={colors.muted}
+                accessibilityLabel={t('targetAmount')}
+                keyboardType="number-pad"
+                maxLength={6}
+              />
+            ) : (
+              <>
+                {steps.map((step, index) => (
+                  <View key={step.key} style={[styles.stepRow, index > 0 && styles.divider]}>
+                    <TextInput
+                      style={[styles.input, styles.stepInput]}
+                      value={step.title}
+                      onChangeText={(text) =>
+                        setSteps((prev) =>
+                          prev.map((item) => (item.key === step.key ? { ...item, title: text } : item))
+                        )
+                      }
+                      placeholder={`${t('step')} ${index + 1}`}
+                      placeholderTextColor={colors.muted}
+                      accessibilityLabel={`${t('step')} ${index + 1}`}
+                      maxLength={80}
+                    />
+                    <Pressable
+                      style={styles.removeStep}
+                      onPress={() => setSteps((prev) => prev.filter((item) => item.key !== step.key))}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t('removeStep')} ${index + 1}`}
+                    >
+                      <Text style={styles.removeText}>×</Text>
+                    </Pressable>
+                  </View>
+                ))}
+                <Pressable
+                  style={[styles.addStep, steps.length > 0 && styles.divider]}
+                  onPress={() => {
+                    const key = nextKey.current++;
+                    setSteps((prev) => [...prev, { key, title: '' }]);
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.addStepText}>+ {t('addStep')}</Text>
+                </Pressable>
+              </>
+            )}
             <Pressable
               style={[styles.dateRow, styles.divider]}
               onPress={() => {
@@ -142,17 +216,19 @@ export function TaskForm({ heading, initial, onCancel, onSave }: Props) {
               }}
               accessibilityRole="button"
             >
-              <Text style={styles.dateLabel}>Due Date</Text>
-              <Text style={styles.dateValue}>{dueDate ? formatDate(dueDate) : 'Choose'}</Text>
+              <Text style={styles.dateLabel}>{t('dueDate')}</Text>
+              <Text style={styles.dateValue}>{dueDate ? formatDate(dueDate, language) : t('choose')}</Text>
             </Pressable>
           </View>
-          {errors.target && <Text style={styles.error}>{errors.target}</Text>}
-          {errors.dueDate && <Text style={styles.error}>{errors.dueDate}</Text>}
+          {errors.target && <Text style={styles.error}>{t('targetRequired')}</Text>}
+          {errors.steps && <Text style={styles.error}>{t('stepsRequired')}</Text>}
+          {errors.dueDate && <Text style={styles.error}>{t('dueDateRequired')}</Text>}
 
           {showPicker && (
             <DateTimePicker
               value={dueDate ? parseIsoDate(dueDate) : new Date()}
               mode="date"
+              themeVariant={isDark ? 'dark' : 'light'}
               display={Platform.OS === 'ios' ? 'inline' : 'default'}
               onValueChange={(_event, date) => {
                 setShowPicker(false);
@@ -167,37 +243,45 @@ export function TaskForm({ heading, initial, onCancel, onSave }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  actions: { flexDirection: 'row', justifyContent: 'space-between', padding: 16 },
-  cancel: { fontSize: 18, color: '#CC2F2F' },
-  save: { fontSize: 18, color: '#237A27' },
-  content: { paddingHorizontal: 24, paddingBottom: 32 },
-  heading: { marginTop: 8, fontSize: 30, fontWeight: 'bold' },
-  section: { marginTop: 24, marginBottom: 8, fontSize: 14, color: '#6B6B6B' },
-  group: {
-    borderWidth: 1,
-    borderColor: '#CCCCCC',
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: '#FFFFFF',
-  },
-  divider: { borderTopWidth: 1, borderTopColor: '#CCCCCC' },
-  input: { minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, color: '#000000' },
-  description: { minHeight: 112, textAlignVertical: 'top' },
-  categories: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 10 },
-  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 9, backgroundColor: '#ECECEC' },
-  chipSelected: { backgroundColor: '#7763B8' },
-  chipText: { fontSize: 14, color: '#444444' },
-  chipTextSelected: { color: '#FFFFFF' },
-  dateRow: {
-    minHeight: 48,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  dateLabel: { fontSize: 16, fontWeight: 'bold' },
-  dateValue: { fontSize: 16, color: '#444444' },
-  error: { marginTop: 6, fontSize: 14, color: '#CC2F2F' },
-});
+const createStyles = (colors: Colors) =>
+  StyleSheet.create({
+    flex: { flex: 1 },
+    actions: { flexDirection: 'row', justifyContent: 'space-between', padding: 16 },
+    cancel: { fontSize: 18, color: colors.danger },
+    save: { fontSize: 18, color: colors.success },
+    content: { paddingHorizontal: 24, paddingBottom: 32 },
+    heading: { marginTop: 8, fontSize: 30, fontWeight: 'bold', color: colors.text },
+    section: { marginTop: 24, marginBottom: 8, fontSize: 14, color: colors.muted },
+    group: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      overflow: 'hidden',
+      backgroundColor: colors.surface,
+    },
+    divider: { borderTopWidth: 1, borderTopColor: colors.border },
+    input: { minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, color: colors.text },
+    description: { minHeight: 112, textAlignVertical: 'top' },
+    categories: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 10 },
+    chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 9, backgroundColor: colors.chip },
+    chipSelected: { backgroundColor: colors.category },
+    chipText: { fontSize: 14, color: colors.text },
+    chipTextSelected: { color: '#FFFFFF' },
+    dateRow: {
+      minHeight: 48,
+      paddingHorizontal: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    dateLabel: { fontSize: 16, fontWeight: 'bold', color: colors.text },
+    dateValue: { fontSize: 16, color: colors.text },
+    kind: { marginBottom: 8 },
+    stepRow: { flexDirection: 'row', alignItems: 'center' },
+    stepInput: { flex: 1 },
+    removeStep: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+    removeText: { fontSize: 24, color: colors.danger },
+    addStep: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
+    addStepText: { fontSize: 16, color: colors.success },
+    error: { marginTop: 6, fontSize: 14, color: colors.danger },
+  });
