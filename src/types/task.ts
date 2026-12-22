@@ -8,7 +8,9 @@ export type Task = {
   dueDate: string; // YYYY-MM-DD
 };
 
-export type NewTask = Omit<Task, 'id'>;
+export type TaskInput = Omit<Task, 'id' | 'current'>;
+
+export const CATEGORIES = ['Personal', 'Work', 'Health', 'Education'];
 
 export function getPercent(task: Task) {
   if (task.target <= 0) return 0;

@@ -22,7 +22,13 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-sqlite"
-    ]
+      "expo-sqlite",
+      "expo-router",
+      "@react-native-community/datetimepicker"
+    ],
+    "scheme": "tasktracker",
+    "experiments": {
+      "typedRoutes": true
+    }
   }
 }

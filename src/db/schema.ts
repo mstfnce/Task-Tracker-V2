@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { sampleTasks } from '../data/sampleTasks';
-import { insertTask } from './tasks';
+import { addProgress, insertTask } from './tasks';
 
 export const DATABASE_NAME = 'task-tracker.db';
 
@@ -39,7 +39,10 @@ export async function initDatabase(db: SQLiteDatabase) {
       await db.execAsync(CREATE_TABLES);
       // Örnek görevler yalnızca geliştirme sırasında eklenir.
       if (__DEV__) {
-        for (const task of sampleTasks) await insertTask(db, task);
+        for (const task of sampleTasks) {
+          const id = await insertTask(db, task);
+          await addProgress(db, id, task.current);
+        }
       }
       await db.execAsync('PRAGMA user_version = 1');
     });

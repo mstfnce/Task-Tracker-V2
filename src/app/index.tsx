@@ -1,6 +1,7 @@
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DonutProgress } from '../components/DonutProgress';
@@ -9,20 +10,27 @@ import { TaskCard } from '../components/TaskCard';
 import { getTasks } from '../db/tasks';
 import { getOverallPercent, isCompleted, type Task } from '../types/task';
 
-export function HomeScreen() {
+export default function HomeScreen() {
   const db = useSQLiteContext();
+  const router = useRouter();
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [error, setError] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
 
-  useEffect(() => {
-    getTasks(db)
-      .then(setTasks)
-      .catch((e) => {
-        console.error('Görevler okunamadı', e);
-        setError(true);
-      });
-  }, [db]);
+  // Formdan geri dönünce de çalışır, liste güncel kalır.
+  useFocusEffect(
+    useCallback(() => {
+      getTasks(db)
+        .then((rows) => {
+          setTasks(rows);
+          setError(false);
+        })
+        .catch((e) => {
+          console.error('Görevler okunamadı', e);
+          setError(true);
+        });
+    }, [db])
+  );
 
   const visibleTasks = (tasks ?? []).filter((task) => {
     if (filter === 'active') return !isCompleted(task);
@@ -30,10 +38,7 @@ export function HomeScreen() {
     return true;
   });
 
-  // Ekleme formu gelince bu uyarının yerini ekran geçişi alacak.
-  const handleAdd = () => Alert.alert('Yakında', 'Görev ekleme ekranı henüz hazır değil.');
-
-  const emptyText = error ? 'Görevler okunamadı' : tasks ? 'Görev yok' : '';
+  const emptyText = error ? 'Could not load tasks' : tasks ? 'No tasks' : '';
 
   return (
     <SafeAreaView style={styles.container}>
@@ -44,9 +49,9 @@ export function HomeScreen() {
         </View>
         <Pressable
           style={styles.addButton}
-          onPress={handleAdd}
+          onPress={() => router.push('/task/new')}
           accessibilityRole="button"
-          accessibilityLabel="Görev ekle"
+          accessibilityLabel="Add task"
         >
           <Text style={styles.addIcon}>+</Text>
         </Pressable>
@@ -57,7 +62,12 @@ export function HomeScreen() {
         contentContainerStyle={styles.listContent}
         data={visibleTasks}
         keyExtractor={(task) => String(task.id)}
-        renderItem={({ item }) => <TaskCard task={item} />}
+        renderItem={({ item }) => (
+          <TaskCard
+            task={item}
+            onPress={() => router.push({ pathname: '/task/[id]/edit', params: { id: item.id } })}
+          />
+        )}
         ListEmptyComponent={emptyText ? <Text style={styles.empty}>{emptyText}</Text> : undefined}
       />
     </SafeAreaView>

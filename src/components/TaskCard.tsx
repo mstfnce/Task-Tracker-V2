@@ -1,20 +1,15 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { getPercent, type Task } from '../types/task';
+import { formatDate } from '../utils/date';
 
-function formatDate(date: string) {
-  return new Date(`${date}T00:00:00`).toLocaleDateString('tr-TR', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-}
+type Props = { task: Task; onPress: () => void };
 
-export function TaskCard({ task }: { task: Task }) {
+export function TaskCard({ task, onPress }: Props) {
   const percent = getPercent(task);
 
   return (
-    <View style={styles.card}>
+    <Pressable style={styles.card} onPress={onPress} accessibilityRole="button">
       <View style={styles.row}>
         <Text style={styles.title} numberOfLines={1}>
           {task.title}
@@ -31,7 +26,7 @@ export function TaskCard({ task }: { task: Task }) {
         <Text style={styles.info}>{formatDate(task.dueDate)}</Text>
         <Text style={styles.percent}>{percent}%</Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
