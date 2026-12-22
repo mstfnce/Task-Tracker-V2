@@ -15,7 +15,7 @@ A goal and task tracker built with React Native, Expo and TypeScript. It is a gr
 - Finished tasks are grouped at the bottom
 - Overdue tasks are highlighted
 - Undo after deleting a task
-- Six accent colors, chosen in settings
+- Five accent colors, chosen in settings
 - Light and dark themes, English and Turkish, both following the device by default
 - All data stays on the device in SQLite
 
