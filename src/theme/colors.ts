@@ -1,56 +1,62 @@
 export type Colors = {
   background: string;
   surface: string;
-  panel: string;
   border: string;
   text: string;
   muted: string;
-  track: string;
-  segment: string;
-  segmentSelected: string;
-  chip: string;
-  ring: string;
-  progress: string;
+  soft: string;
+  accent: string;
+  onAccent: string;
+  hero: string;
+  heroText: string;
+  heroAccent: string;
+  dial: string;
+  onDial: string;
+  dialTrack: string;
+  lane: string;
+  lanePast: string;
   success: string;
   danger: string;
-  category: string;
-  button: string;
 };
 
 export const lightColors: Colors = {
-  background: '#F4F0F0',
+  background: '#FFFDF5',
   surface: '#FFFFFF',
-  panel: '#DCDCDC',
-  border: '#CCCCCC',
-  text: '#1C1C1C',
-  muted: '#636363',
-  track: '#E4E4E4',
-  segment: '#B4B4B4',
-  segmentSelected: '#FFFFFF',
-  chip: '#ECECEC',
-  ring: '#FD1F1F',
-  progress: '#4CAF50',
-  success: '#237A27',
-  danger: '#C02626',
-  category: '#7763B8',
-  button: '#006BD6',
+  border: '#EEE6CC',
+  text: '#1C1A12',
+  muted: '#6D6750',
+  soft: '#F7F1DA',
+  accent: '#FFD43B',
+  onAccent: '#1C1A12',
+  hero: '#FFD43B',
+  heroText: '#1C1A12',
+  heroAccent: '#1C1A12',
+  dial: '#1C1A12',
+  onDial: '#FFD43B',
+  dialTrack: 'rgba(28,26,18,0.16)',
+  lane: '#F1E8C6',
+  lanePast: '#F8D6D2',
+  success: '#1F7A4D',
+  danger: '#B8352A',
 };
 
 export const darkColors: Colors = {
-  background: '#161416',
-  surface: '#232023',
-  panel: '#1C1A1C',
-  border: '#3D383D',
-  text: '#F0ECEC',
-  muted: '#AAA3A7',
-  track: '#3D383D',
-  segment: '#2C282C',
-  segmentSelected: '#4A444A',
-  chip: '#383338',
-  ring: '#FF4B4B',
-  progress: '#4CAF50',
-  success: '#81C784',
-  danger: '#FF8A80',
-  category: '#7763B8',
-  button: '#006BD6',
+  background: '#16140E',
+  surface: '#242014',
+  border: '#322D1D',
+  text: '#F4EFDC',
+  muted: '#B3AB8D',
+  soft: '#242014',
+  accent: '#FFD43B',
+  onAccent: '#1C1A12',
+  hero: '#242014',
+  heroText: '#F4EFDC',
+  heroAccent: '#FFD43B',
+  dial: '#FFD43B',
+  onDial: '#1C1A12',
+  dialTrack: 'rgba(255,212,59,0.18)',
+  lane: '#383220',
+  lanePast: '#45231F',
+  success: '#6FD3A0',
+  danger: '#FF8D82',
 };

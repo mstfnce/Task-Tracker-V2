@@ -15,7 +15,7 @@ export function TaskNotFound() {
         accessibilityRole="button"
         hitSlop={12}
       >
-        <Text style={[styles.back, { color: colors.danger }]}>{t('back')}</Text>
+        <Text style={[styles.back, { color: colors.text }]}>{t('back')}</Text>
       </Pressable>
     </SafeAreaView>
   );

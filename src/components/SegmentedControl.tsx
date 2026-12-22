@@ -24,7 +24,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange }:
             accessibilityRole="button"
             accessibilityState={{ selected }}
           >
-            <Text style={styles.label} numberOfLines={1}>
+            <Text style={[styles.label, selected && styles.labelSelected]} numberOfLines={1}>
               {option.label}
             </Text>
           </Pressable>
@@ -42,9 +42,10 @@ const createStyles = (colors: Colors) =>
       height: 46,
       padding: 3,
       borderRadius: 12,
-      backgroundColor: colors.segment,
+      backgroundColor: colors.soft,
     },
     option: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
-    selected: { backgroundColor: colors.segmentSelected },
+    selected: { backgroundColor: colors.accent },
     label: { fontSize: 14, fontWeight: '500', color: colors.text },
+    labelSelected: { fontWeight: 'bold', color: colors.onAccent },
   });

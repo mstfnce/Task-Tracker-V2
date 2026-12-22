@@ -267,8 +267,8 @@ const createStyles = (colors: Colors) =>
   StyleSheet.create({
     flex: { flex: 1 },
     actions: { flexDirection: 'row', justifyContent: 'space-between', padding: 16 },
-    cancel: { fontSize: 18, color: colors.danger },
-    save: { fontSize: 18, color: colors.success },
+    cancel: { fontSize: 18, fontWeight: '600', color: colors.muted },
+    save: { fontSize: 18, fontWeight: 'bold', color: colors.text },
     content: { paddingHorizontal: 24, paddingBottom: 32 },
     heading: { marginTop: 8, fontSize: 30, fontWeight: 'bold', color: colors.text },
     section: { marginTop: 24, marginBottom: 8, fontSize: 14, color: colors.muted },
@@ -284,10 +284,10 @@ const createStyles = (colors: Colors) =>
     description: { minHeight: 112, textAlignVertical: 'top' },
     note: { minHeight: 80, textAlignVertical: 'top' },
     categories: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 10 },
-    chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 9, backgroundColor: colors.chip },
-    chipSelected: { backgroundColor: colors.category },
+    chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 9, backgroundColor: colors.soft },
+    chipSelected: { backgroundColor: colors.accent },
     chipText: { fontSize: 14, color: colors.text },
-    chipTextSelected: { color: '#FFFFFF' },
+    chipTextSelected: { fontWeight: 'bold', color: colors.onAccent },
     dateRow: {
       minHeight: 48,
       paddingHorizontal: 12,
@@ -303,6 +303,6 @@ const createStyles = (colors: Colors) =>
     removeStep: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
     removeText: { fontSize: 24, color: colors.danger },
     addStep: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
-    addStepText: { fontSize: 16, color: colors.success },
+    addStepText: { fontSize: 16, fontWeight: '600', color: colors.text },
     error: { marginTop: 6, fontSize: 14, color: colors.danger },
   });

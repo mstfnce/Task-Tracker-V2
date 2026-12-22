@@ -1,23 +1,18 @@
 # Task Tracker
 
-A goal and task tracker built with React Native, Expo and TypeScript. It is a ground-up rewrite of my earlier [Java Android app](https://github.com/mstfnce/Task-Tracker-App), keeping its visual style.
+A goal and task tracker built with React Native, Expo and TypeScript. It is a ground-up rewrite of my earlier [Java Android app](https://github.com/mstfnce/Task-Tracker-App).
 
-<p>
-  <img src="docs/screenshots/home.jpg" width="200" alt="Home screen, light theme" />
-  <img src="docs/screenshots/home-dark.jpg" width="200" alt="Home screen, dark theme in Turkish" />
-  <img src="docs/screenshots/detail.jpg" width="200" alt="Task detail screen" />
-  <img src="docs/screenshots/new-task.jpg" width="200" alt="New task form" />
-</p>
-
-<sub>Screenshots are from a browser build with sample data.</sub>
 
 ## Features
 
 - Two kinds of tasks: a numeric target, or a list of steps
-- Add progress from the list with one tap, or enter an amount on the detail screen
+- The most urgent task sits on top; tap the dial to add progress or finish the next step
+- Day plan showing how much is due per day, and a 14-day timeline that marks tasks behind pace
+- Enter a custom amount on the detail screen
+- History and notes tabs across all tasks
 - Dated progress history for numeric tasks
 - Dated notes on each task
-- Filter by status; sort by due date, progress or newest
+- Finished tasks are grouped at the bottom
 - Overdue tasks are highlighted
 - Undo after deleting a task
 - Light and dark themes, English and Turkish, both following the device by default
@@ -42,7 +37,7 @@ Scan the QR code with Expo Go. In development, sample tasks are added to a new d
 src/
   app/         Screens (file-based routes)
   components/  Shared UI
-  context/     Theme, language and sort settings
+  context/     Theme and language settings
   data/        Sample tasks for development
   db/          Schema, migrations and queries
   i18n/        English and Turkish text

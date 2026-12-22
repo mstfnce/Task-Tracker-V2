@@ -10,6 +10,11 @@ const SELECT_TASKS = `
     t.description,
     t.category,
     t.due_date AS dueDate,
+    date(t.created_at, 'localtime') AS createdDate,
+    (SELECT s.id FROM steps s WHERE s.task_id = t.id AND s.done_at IS NULL ORDER BY s.position, s.id LIMIT 1)
+      AS nextStepId,
+    (SELECT s.title FROM steps s WHERE s.task_id = t.id AND s.done_at IS NULL ORDER BY s.position, s.id LIMIT 1)
+      AS nextStep,
     CASE t.kind
       WHEN 'steps' THEN (SELECT COUNT(*) FROM steps s WHERE s.task_id = t.id)
       ELSE t.target
@@ -164,4 +169,31 @@ export function getLastDeletedTask(db: SQLiteDatabase) {
 
 export async function purgeDeletedTasks(db: SQLiteDatabase) {
   await db.runAsync('DELETE FROM tasks WHERE deleted_at IS NOT NULL');
+}
+
+export type Activity = {
+  key: string;
+  taskId: number;
+  title: string;
+  amount: number | null; // adımda null
+  step: string | null;
+  createdAt: string;
+};
+
+export function getActivity(db: SQLiteDatabase) {
+  return db.getAllAsync<Activity>(
+    `SELECT 'p' || p.id AS key, t.id AS taskId, t.title, p.amount, NULL AS step, p.created_at AS createdAt
+     FROM progress_entries p JOIN tasks t ON t.id = p.task_id WHERE t.deleted_at IS NULL
+     UNION ALL
+     SELECT 's' || s.id, t.id, t.title, NULL, s.title, s.done_at
+     FROM steps s JOIN tasks t ON t.id = s.task_id WHERE t.deleted_at IS NULL AND s.done_at IS NOT NULL
+     ORDER BY createdAt DESC LIMIT 200`
+  );
+}
+
+export function getAllNotes(db: SQLiteDatabase) {
+  return db.getAllAsync<Note & { taskId: number; title: string }>(
+    `SELECT n.id, n.text, n.created_at AS createdAt, t.id AS taskId, t.title
+     FROM notes n JOIN tasks t ON t.id = n.task_id WHERE t.deleted_at IS NULL ORDER BY n.id DESC`
+  );
 }

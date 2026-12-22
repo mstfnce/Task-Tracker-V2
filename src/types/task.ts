@@ -10,6 +10,9 @@ export type Task = {
   current: number;
   target: number;
   dueDate: string; // YYYY-MM-DD
+  createdDate: string; // YYYY-MM-DD, yerel
+  nextStepId: number | null; // adımlı görevde sıradaki adım
+  nextStep: string | null;
 };
 
 export type Step = { id: number; title: string; done: boolean };
@@ -18,16 +21,13 @@ export type ProgressEntry = { id: number; amount: number; createdAt: string };
 
 export type Note = { id: number; text: string; createdAt: string };
 
-export type TaskInput = Omit<Task, 'id' | 'current'> & {
+export type TaskInput = Omit<Task, 'id' | 'current' | 'createdDate' | 'nextStepId' | 'nextStep'> & {
   steps: { id?: number; title: string }[];
   note?: string; // yalnızca oluştururken yazılan ilk not
 };
 
 export const CATEGORIES = ['Personal', 'Work', 'Health', 'Education'] as const;
 export type Category = (typeof CATEGORIES)[number];
-
-export const SORTS = ['dueDate', 'progress', 'newest'] as const;
-export type Sort = (typeof SORTS)[number];
 
 export function getPercent(task: Task) {
   if (task.target <= 0) return 0;
@@ -49,13 +49,27 @@ export function getOverallPercent(tasks: Task[]) {
   return Math.floor(total / tasks.length);
 }
 
-// Biten görevler her sıralamada sona gider.
-export function sortTasks(tasks: Task[], sort: Sort) {
-  return [...tasks].sort((a, b) => {
-    const done = Number(isCompleted(a)) - Number(isCompleted(b));
-    if (done !== 0) return done;
-    if (sort === 'newest') return b.id - a.id;
-    if (sort === 'progress') return getPercent(b) - getPercent(a) || a.id - b.id;
-    return a.dueDate.localeCompare(b.dueDate) || a.id - b.id;
-  });
+// Bitiş tarihine göre; aynı günse önce eklenen.
+export function byDueDate(a: Task, b: Task) {
+  return a.dueDate.localeCompare(b.dueDate) || a.id - b.id;
+}
+
+// UTC üzerinden sayılır ki yaz saati geçişi gün sayısını kaydırmasın.
+export function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
+
+// Görev açıldığı günden bitişe düz tempoda ilerleseydi bugün olması gerekenin altında mı?
+export function isBehind(task: Task, today: string) {
+  if (isCompleted(task)) return false;
+  const left = daysBetween(today, task.dueDate);
+  if (left < 0) return true;
+  const age = Math.max(0, daysBetween(task.createdDate, today));
+  return age > 0 && task.current < (task.target * age) / (age + left);
+}
+
+// Seçilen güne düşen pay: kalan iş, o günden bitişe kadarki günlere bölünür.
+export function dailyShare(task: Task, today: string, offset: number) {
+  const days = daysBetween(today, task.dueDate) - offset + 1;
+  return Math.ceil((task.target - task.current) / Math.max(days, 1));
 }

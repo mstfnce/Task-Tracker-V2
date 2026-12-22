@@ -5,7 +5,6 @@ import { useColorScheme } from 'react-native';
 import { getSettings, saveSetting } from '../db/settings';
 import { getDeviceLanguage, translations, type Language, type TranslationKey } from '../i18n/translations';
 import { darkColors, lightColors, type Colors } from '../theme/colors';
-import { SORTS, type Sort } from '../types/task';
 
 export const THEMES = ['system', 'light', 'dark'] as const;
 export const LANGUAGES = ['system', 'tr', 'en'] as const;
@@ -13,7 +12,6 @@ export const LANGUAGES = ['system', 'tr', 'en'] as const;
 type Settings = {
   theme: (typeof THEMES)[number];
   language: (typeof LANGUAGES)[number];
-  sort: Sort;
 };
 
 type ContextValue = {
@@ -46,7 +44,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         setSettings({
           theme: pick(THEMES, saved.theme, 'system'),
           language: pick(LANGUAGES, saved.language, 'system'),
-          sort: pick(SORTS, saved.sort, 'dueDate'),
         })
       );
   }, [db]);

@@ -112,10 +112,10 @@ export default function TaskDetailScreen() {
             accessibilityRole="button"
             hitSlop={12}
           >
-            <Text style={[styles.link, styles.edit]}>{t('edit')}</Text>
+            <Text style={styles.link}>{t('edit')}</Text>
           </Pressable>
           <Pressable onPress={handleDelete} accessibilityRole="button" hitSlop={12}>
-            <Text style={styles.link}>{t('delete')}</Text>
+            <Text style={[styles.link, styles.delete]}>{t('delete')}</Text>
           </Pressable>
         </View>
 
@@ -239,8 +239,8 @@ const createStyles = (colors: Colors) =>
   StyleSheet.create({
     flex: { flex: 1 },
     actions: { flexDirection: 'row', justifyContent: 'space-between', padding: 16 },
-    link: { fontSize: 18, color: colors.danger },
-    edit: { color: colors.success },
+    link: { fontSize: 18, fontWeight: '600', color: colors.text },
+    delete: { color: colors.danger },
     content: { paddingHorizontal: 24, paddingBottom: 32, gap: 16 },
     heading: { marginTop: 8, fontSize: 30, fontWeight: 'bold', color: colors.text },
     group: {
@@ -268,8 +268,8 @@ const createStyles = (colors: Colors) =>
       borderColor: colors.muted,
       borderRadius: 6,
     },
-    checkboxDone: { borderColor: '#237A27', backgroundColor: '#237A27' },
-    check: { fontSize: 14, lineHeight: 18, fontWeight: 'bold', color: '#FFFFFF' },
+    checkboxDone: { borderColor: colors.accent, backgroundColor: colors.accent },
+    check: { fontSize: 14, lineHeight: 18, fontWeight: 'bold', color: colors.onAccent },
     stepText: { flex: 1, fontSize: 16, color: colors.text },
     stepDone: { color: colors.muted, textDecorationLine: 'line-through' },
     controls: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -279,7 +279,7 @@ const createStyles = (colors: Colors) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: 26,
-      backgroundColor: colors.chip,
+      backgroundColor: colors.soft,
     },
     roundText: { fontSize: 18, fontWeight: 'bold', color: colors.text },
     input: {
@@ -300,9 +300,9 @@ const createStyles = (colors: Colors) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: 12,
-      backgroundColor: colors.button,
+      backgroundColor: colors.accent,
     },
-    buttonText: { fontSize: 16, fontWeight: 'bold', color: '#FFFFFF' },
+    buttonText: { fontSize: 16, fontWeight: 'bold', color: colors.onAccent },
     disabled: { opacity: 0.4 },
     error: { fontSize: 14, color: colors.danger },
     // Yaklaşık 4,5 satır: yarım görünen satır devamı olduğunu belli eder.

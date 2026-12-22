@@ -1,24 +1,17 @@
-import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { SegmentedControl } from '../components/SegmentedControl';
-import { LANGUAGES, THEMES, useSettings, useThemedStyles } from '../context/SettingsContext';
-import type { Colors } from '../theme/colors';
+import { SegmentedControl } from '../../components/SegmentedControl';
+import { LANGUAGES, THEMES, useSettings, useThemedStyles } from '../../context/SettingsContext';
+import type { Colors } from '../../theme/colors';
 
 export default function SettingsScreen() {
-  const router = useRouter();
   const styles = useThemedStyles(createStyles);
   const { settings, setSetting, t } = useSettings();
   const languageLabels = { system: t('system'), tr: 'Türkçe', en: 'English' };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.actions}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={12}>
-          <Text style={styles.back}>{t('back')}</Text>
-        </Pressable>
-      </View>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.content}>
         <Text style={styles.heading} accessibilityRole="header">
           {t('settings')}
@@ -43,9 +36,7 @@ export default function SettingsScreen() {
 const createStyles = (colors: Colors) =>
   StyleSheet.create({
     container: { flex: 1 },
-    actions: { flexDirection: 'row', padding: 16 },
-    back: { fontSize: 18, color: colors.danger },
-    content: { paddingHorizontal: 24 },
+    content: { paddingHorizontal: 20, paddingTop: 12 },
     heading: { marginTop: 8, fontSize: 30, fontWeight: 'bold', color: colors.text },
     section: { marginTop: 24, marginBottom: 8, fontSize: 14, color: colors.muted },
   });
