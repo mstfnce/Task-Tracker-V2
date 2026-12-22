@@ -1,4 +1,11 @@
 const en = {
+  color: 'Color',
+  yellow: 'Yellow',
+  blue: 'Blue',
+  green: 'Green',
+  coral: 'Coral',
+  teal: 'Teal',
+  burgundy: 'Burgundy',
   plan: 'Plan',
   historyTab: 'History',
   today: 'Today',
@@ -78,6 +85,13 @@ const en = {
 export type TranslationKey = keyof typeof en;
 
 const tr: Record<TranslationKey, string> = {
+  color: 'Renk',
+  yellow: 'Sarı',
+  blue: 'Mavi',
+  green: 'Yeşil',
+  coral: 'Mercan',
+  teal: 'Turkuaz',
+  burgundy: 'Bordo',
   plan: 'Plan',
   historyTab: 'Geçmiş',
   today: 'Bugün',

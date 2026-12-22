@@ -59,6 +59,6 @@ const createStyles = (colors: Colors) =>
     spanLate: { backgroundColor: colors.lanePast },
     // Bitişi pistin dışında: sağ uç açık bırakılır.
     more: { borderTopRightRadius: 0, borderBottomRightRadius: 0 },
-    fill: { height: '100%', backgroundColor: colors.dial },
+    fill: { height: '100%', backgroundColor: colors.strong },
     fillLate: { backgroundColor: colors.danger },
   });

@@ -6,7 +6,7 @@ export function ProgressBar({ percent, height = 4 }: { percent: number; height?:
   const { colors } = useSettings();
   return (
     <View style={{ height, borderRadius: height / 2, overflow: 'hidden', backgroundColor: colors.lane }}>
-      <View style={{ height: '100%', width: `${percent}%`, backgroundColor: colors.dial }} />
+      <View style={{ height: '100%', width: `${percent}%`, backgroundColor: colors.strong }} />
     </View>
   );
 }

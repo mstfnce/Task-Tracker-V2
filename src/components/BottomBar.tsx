@@ -74,7 +74,7 @@ const createStyles = (colors: Colors) =>
       borderRadius: 19,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: colors.dial,
+      backgroundColor: colors.strong,
     },
-    plus: { fontSize: 28, lineHeight: 32, color: colors.onDial },
+    plus: { fontSize: 28, lineHeight: 32, color: colors.onStrong },
   });

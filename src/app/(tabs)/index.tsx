@@ -1,5 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
+import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,7 +35,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const styles = useThemedStyles(createStyles);
-  const { language, t } = useSettings();
+  const { colors, isDark, language, t } = useSettings();
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [deleted, setDeleted] = useState<{ id: number; title: string } | null>(null);
   const [error, setError] = useState(false);
@@ -63,6 +64,15 @@ export default function HomeScreen() {
       // Başka ekranda veri değişebilir; eski dokunuşlar geri alınmaz.
       return () => setTaps([]);
     }, [load])
+  );
+
+  // Üst kart durum çubuğunun altına uzanır; koyu renkli kartta simgeler beyaz olmalı.
+  const lightIcons = isDark || colors.heroText === '#FFFFFF';
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle(lightIcons ? 'light' : 'dark');
+      return () => setStatusBarStyle(isDark ? 'light' : 'dark');
+    }, [lightIcons, isDark])
   );
 
   const deletedId = deleted?.id;
@@ -289,10 +299,10 @@ const createStyles = (colors: Colors) =>
     linkText: { fontSize: 15, fontWeight: '600', textDecorationLine: 'underline', color: colors.heroText },
     week: { flexDirection: 'row', gap: 5, paddingHorizontal: 14, paddingTop: 16 },
     day: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 16, backgroundColor: colors.soft },
-    daySelected: { backgroundColor: colors.dial },
+    daySelected: { backgroundColor: colors.strong },
     weekday: { fontSize: 12, color: colors.muted },
     dayNumber: { fontSize: 20, fontWeight: '800', color: colors.text },
-    dayTextSelected: { color: colors.onDial },
+    dayTextSelected: { color: colors.onStrong },
     dot: { width: 6, height: 6, borderRadius: 3, marginTop: 3 },
     dotDue: { backgroundColor: colors.danger },
     switch: { margin: 14 },

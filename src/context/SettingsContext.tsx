@@ -4,7 +4,7 @@ import { useColorScheme } from 'react-native';
 
 import { getSettings, saveSetting } from '../db/settings';
 import { getDeviceLanguage, translations, type Language, type TranslationKey } from '../i18n/translations';
-import { darkColors, lightColors, type Colors } from '../theme/colors';
+import { ACCENTS, getColors, type Accent, type Colors } from '../theme/colors';
 
 export const THEMES = ['system', 'light', 'dark'] as const;
 export const LANGUAGES = ['system', 'tr', 'en'] as const;
@@ -12,6 +12,7 @@ export const LANGUAGES = ['system', 'tr', 'en'] as const;
 type Settings = {
   theme: (typeof THEMES)[number];
   language: (typeof LANGUAGES)[number];
+  accent: Accent;
 };
 
 type ContextValue = {
@@ -44,6 +45,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         setSettings({
           theme: pick(THEMES, saved.theme, 'system'),
           language: pick(LANGUAGES, saved.language, 'system'),
+          accent: pick(ACCENTS, saved.accent, 'yellow'),
         })
       );
   }, [db]);
@@ -64,7 +66,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       settings,
       setSetting,
       isDark,
-      colors: isDark ? darkColors : lightColors,
+      colors: getColors(settings.accent, isDark),
       language,
       t: (key) => translations[language][key],
     };
