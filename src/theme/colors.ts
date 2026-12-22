@@ -13,6 +13,8 @@ export type Colors = {
   heroAccent: string;
   dial: string;
   onDial: string;
+  // Dairenin çevresindeki ilerleme halkası; beyaz olmaz.
+  ring: string;
   dialTrack: string;
   // Üst kartın dışındaki vurgulu öğeler
   strong: string;
@@ -100,6 +102,7 @@ export function getColors(accent: Accent, isDark: boolean): Colors {
   const [dial, onDial] = isDark ? [WHITE, accent === 'yellow' ? INK : palette.color] : palette.lightDial;
   // Açık sarı zeminde sarı okunmaz; orada koyu öğeler siyah kalır.
   const [strong, onStrong] = !isDark && accent === 'yellow' ? palette.lightDial : [main, onMain];
+  const ring = !isDark && accent === 'yellow' ? INK : palette.darkAccent[0];
   const hero = isDark ? soft : palette.color;
   const heroText = isDark ? text : palette.onColor;
 
@@ -117,7 +120,8 @@ export function getColors(accent: Accent, isDark: boolean): Colors {
     heroAccent: isDark ? main : heroText,
     dial,
     onDial,
-    dialTrack: `${dial}2E`, // %18 saydam
+    ring,
+    dialTrack: `${ring}40`, // %25 saydam
     strong,
     onStrong,
     lane: border,

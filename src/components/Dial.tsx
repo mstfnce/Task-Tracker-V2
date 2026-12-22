@@ -29,7 +29,7 @@ export function Dial({ percent, value, hint, label, onPress }: Props) {
             cx={SIZE / 2}
             cy={SIZE / 2}
             r={RADIUS}
-            stroke={colors.dial}
+            stroke={colors.ring}
             strokeWidth={WIDTH}
             fill="none"
             strokeDasharray={`${(LENGTH * percent) / 100} ${LENGTH}`}
