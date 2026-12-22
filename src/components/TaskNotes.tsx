@@ -95,7 +95,7 @@ const createStyles = (colors: Colors) =>
     divider: { borderTopWidth: 1, borderTopColor: colors.border },
     input: { minHeight: 72, padding: 12, fontSize: 16, textAlignVertical: 'top', color: colors.text },
     add: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
-    addText: { fontSize: 16, color: colors.success },
+    addText: { fontSize: 16, color: colors.text },
     disabled: { opacity: 0.4 },
     note: { flexDirection: 'row', alignItems: 'flex-start' },
     noteBody: { flex: 1, padding: 12, gap: 4 },

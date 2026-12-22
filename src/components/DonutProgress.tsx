@@ -22,7 +22,7 @@ export function DonutProgress({ percent }: { percent: number }) {
           cx={CENTER}
           cy={CENTER}
           r={RADIUS}
-          stroke={colors.ring}
+          stroke={value >= 100 ? colors.success : colors.ring}
           strokeWidth={STROKE}
           fill="none"
           strokeDasharray={[filled, CIRCUMFERENCE]}
