@@ -6,7 +6,7 @@ import { daysBetween, getPercent, isBehind, isCompleted, type Task } from '../ty
 import { dueText } from '../utils/due';
 import { RoundAction } from './RoundAction';
 
-export const TIMELINE_DAYS = 14;
+const TIMELINE_DAYS = 14;
 const TICKS = Array.from({ length: TIMELINE_DAYS }, (_, i) => i);
 
 type Props = { task: Task; today: string; onPress: () => void; onAct: () => void };

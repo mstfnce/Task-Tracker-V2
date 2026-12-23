@@ -7,9 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CounterRow } from '../../components/CounterRow';
 import { Dial } from '../../components/Dial';
+import { ExpandableRow } from '../../components/ExpandableRow';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { TaskRow } from '../../components/TaskRow';
-import { TimelineRow, TIMELINE_DAYS } from '../../components/TimelineRow';
+import { TimelineRow } from '../../components/TimelineRow';
 import { UndoBar } from '../../components/UndoBar';
 import { useSettings, useThemedStyles } from '../../context/SettingsContext';
 import {
@@ -46,6 +47,7 @@ export default function HomeScreen() {
   const [focusId, setFocusId] = useState<number | null>(null);
   const [taps, setTaps] = useState<Tap[]>([]);
   const [showDone, setShowDone] = useState(false);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
   const busy = useRef(false); // kayıt bitmeden gelen ikinci dokunuş eski veriyle işlem yapmasın
   const scroll = useRef<ScrollViewInstance>(null);
 
@@ -142,11 +144,19 @@ export default function HomeScreen() {
   const emptyText = error ? t('loadFailed') : tasks && tasks.length === 0 ? t('noTasks') : t('allDone');
 
   const openTask = (id: number) => router.push({ pathname: '/task/[id]', params: { id } });
-  const select = (task: Task) => {
-    if (isCompleted(task)) return openTask(task.id);
-    setFocusId(task.id);
+  const toggle = (id: number) => setExpandedId((current) => (current === id ? null : id));
+  const moveToTop = (id: number) => {
+    setFocusId(id);
+    setExpandedId(null);
     scroll.current?.scrollTo({ y: 0, animated: true });
   };
+  // Açık yapılacak ve hedefler üste alınabilir; üstte duran ve bitenler alınmaz.
+  const rowProps = (task: Task) => ({
+    expanded: expandedId === task.id,
+    onDetails: () => openTask(task.id),
+    onFocus:
+      task.kind === 'counter' || isCompleted(task) || task.id === hero?.id ? undefined : () => moveToTop(task.id),
+  });
 
   const dayDate = (offset: number) => {
     const date = parseIsoDate(today);
@@ -246,14 +256,15 @@ export default function HomeScreen() {
                         {group.title} ({group.items.length})
                       </Text>
                       {group.items.map((task) => (
-                        <TaskRow
-                          key={task.id}
-                          task={task}
-                          today={today}
-                          offset={day}
-                          onPress={() => select(task)}
-                          onAct={() => act(task)}
-                        />
+                        <ExpandableRow key={task.id} {...rowProps(task)}>
+                          <TaskRow
+                            task={task}
+                            today={today}
+                            offset={day}
+                            onPress={() => toggle(task.id)}
+                            onAct={() => act(task)}
+                          />
+                        </ExpandableRow>
                       ))}
                     </View>
                   )
@@ -264,13 +275,14 @@ export default function HomeScreen() {
                     {t('counters')}
                   </Text>
                   {counters.map((task) => (
-                    <CounterRow
-                      key={task.id}
-                      task={task}
-                      today={today}
-                      onPress={() => openTask(task.id)}
-                      onAct={() => act(task)}
-                    />
+                    <ExpandableRow key={task.id} {...rowProps(task)}>
+                      <CounterRow
+                        task={task}
+                        today={today}
+                        onPress={() => toggle(task.id)}
+                        onAct={() => act(task)}
+                      />
+                    </ExpandableRow>
                   ))}
                 </>
               )}
@@ -278,19 +290,21 @@ export default function HomeScreen() {
             </>
           ) : (
             <>
+              <Text style={styles.hint}>{t('timelineHint')}</Text>
               <View style={styles.ruler}>
                 <Text style={styles.rulerText}>{t('today')}</Text>
-                <Text style={styles.rulerText}>+{TIMELINE_DAYS / 2}</Text>
-                <Text style={styles.rulerText}>{t('days14')}</Text>
+                <Text style={styles.rulerText}>{t('week1')}</Text>
+                <Text style={styles.rulerText}>{t('week2')}</Text>
               </View>
               {open.filter((task) => task.dueDate !== null).map((task) => (
-                <TimelineRow
-                  key={task.id}
-                  task={task}
-                  today={today}
-                  onPress={() => select(task)}
-                  onAct={() => act(task)}
-                />
+                <ExpandableRow key={task.id} {...rowProps(task)}>
+                  <TimelineRow
+                    task={task}
+                    today={today}
+                    onPress={() => toggle(task.id)}
+                    onAct={() => act(task)}
+                  />
+                </ExpandableRow>
               ))}
             </>
           )}
@@ -309,16 +323,17 @@ export default function HomeScreen() {
               </Pressable>
               {showDone &&
                 done.map((task) => (
-                  <TaskRow
-                    key={task.id}
-                    task={task}
-                    today={today}
-                    offset={0}
-                    onPress={() => openTask(task.id)}
-                    onAct={() =>
-                      task.kind === 'todo' ? change(() => setTaskDone(db, task.id, false)) : openTask(task.id)
-                    }
-                  />
+                  <ExpandableRow key={task.id} {...rowProps(task)}>
+                    <TaskRow
+                      task={task}
+                      today={today}
+                      offset={0}
+                      onPress={() => toggle(task.id)}
+                      onAct={() =>
+                        task.kind === 'todo' ? change(() => setTaskDone(db, task.id, false)) : openTask(task.id)
+                      }
+                    />
+                  </ExpandableRow>
                 ))}
             </>
           )}
@@ -367,6 +382,7 @@ const createStyles = (colors: Colors) =>
     dotDue: { backgroundColor: colors.danger },
     switch: { margin: 14 },
     list: { paddingHorizontal: 16, paddingBottom: 16 },
+    hint: { marginBottom: 8, fontSize: 13, color: colors.muted },
     ruler: { flexDirection: 'row', justifyContent: 'space-between', paddingRight: 60 },
     rulerText: { fontSize: 13, fontWeight: '600', color: colors.muted },
     groupTitle: { marginTop: 8, fontSize: 18, fontWeight: '800', color: colors.text },

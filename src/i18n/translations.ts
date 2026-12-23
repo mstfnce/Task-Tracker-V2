@@ -1,4 +1,9 @@
 const en = {
+  seeDetails: 'See details',
+  toTop: 'Move to top',
+  week1: '1 week',
+  week2: '2 weeks',
+  timelineHint: 'Bar length: time left. Filled part: progress.',
   kind_todo: 'To-do',
   kind_counter: 'Counter',
   kind_goal: 'Goal',
@@ -51,7 +56,6 @@ const en = {
   nothingPlanned: 'Nothing planned for this day',
   noHistory: 'No progress yet',
   noNotes: 'No notes yet. Add one from a task.',
-  days14: '+14 days',
   stepDoneLabel: 'Step done',
   overallProgress: 'Overall Progress',
   addTask: 'Add task',
@@ -108,6 +112,11 @@ const en = {
 export type TranslationKey = keyof typeof en;
 
 const tr: Record<TranslationKey, string> = {
+  seeDetails: 'Detayları gör',
+  toTop: 'Daireye al',
+  week1: '1 hafta',
+  week2: '2 hafta',
+  timelineHint: 'Çubuğun boyu kalan süre, dolu kısmı ilerleme.',
   kind_todo: 'Yapılacak',
   kind_counter: 'Sayaç',
   kind_goal: 'Hedef',
@@ -160,7 +169,6 @@ const tr: Record<TranslationKey, string> = {
   nothingPlanned: 'Bu güne düşen iş yok',
   noHistory: 'Henüz ilerleme yok',
   noNotes: 'Henüz not yok. Bir görevin içinden ekleyebilirsin.',
-  days14: '+14 gün',
   stepDoneLabel: 'Adım bitti',
   overallProgress: 'Genel İlerleme',
   addTask: 'Görev ekle',
