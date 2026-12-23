@@ -13,15 +13,21 @@ export function RoundAction({ task, onPress }: { task: Task; onPress: () => void
       </View>
     );
   }
-  const isStep = task.kind === 'steps';
+  const isTodo = task.kind === 'todo';
   return (
     <Pressable
       style={({ pressed }) => [styles.round, { backgroundColor: colors.accent }, pressed && styles.pressed]}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={isStep ? `${t('stepDoneLabel')}: ${task.nextStep}` : `${task.title} +1`}
+      accessibilityLabel={
+        !isTodo
+          ? `${task.title} +1`
+          : task.nextStep !== null
+            ? `${t('stepDoneLabel')}: ${task.nextStep}`
+            : `${task.title}: ${t('markDone')}`
+      }
     >
-      <Text style={[styles.text, { color: colors.onAccent }]}>{isStep ? '✓' : '+1'}</Text>
+      <Text style={[styles.text, { color: colors.onAccent }]}>{isTodo ? '✓' : '+1'}</Text>
     </Pressable>
   );
 }

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CounterRow } from '../../components/CounterRow';
 import { Dial } from '../../components/Dial';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { TaskRow } from '../../components/TaskRow';
@@ -18,6 +19,7 @@ import {
   purgeDeletedTasks,
   restoreTask,
   setStepDone,
+  setTaskDone,
 } from '../../db/tasks';
 import type { Colors } from '../../theme/colors';
 import { byDueDate, daysBetween, getPercent, isCompleted, type Task } from '../../types/task';
@@ -25,7 +27,7 @@ import { parseIsoDate, toIsoDate } from '../../utils/date';
 import { dueText } from '../../utils/due';
 
 type HomeView = 'plan' | 'timeline';
-type Tap = { taskId: number; stepId: number | null };
+type Tap = { taskId: number; stepId: number | null; type: 'step' | 'done' | 'amount' };
 
 const UNDO_MS = 6000;
 const WEEK = [0, 1, 2, 3, 4, 5, 6];
@@ -100,10 +102,12 @@ export default function HomeScreen() {
 
   const act = (task: Task) =>
     change(async () => {
-      const stepId = task.kind === 'steps' ? task.nextStepId : null;
+      const stepId = task.kind === 'todo' ? task.nextStepId : null;
+      const type = stepId !== null ? 'step' : task.kind === 'todo' ? 'done' : 'amount';
       if (stepId !== null) await setStepDone(db, stepId, true);
+      else if (type === 'done') await setTaskDone(db, task.id, true);
       else await addProgress(db, task.id, 1);
-      setTaps((prev) => [...prev, { taskId: task.id, stepId }]);
+      setTaps((prev) => [...prev, { taskId: task.id, stepId, type }]);
     });
 
   const undoTap = () => {
@@ -111,6 +115,7 @@ export default function HomeScreen() {
     if (!last) return;
     change(async () => {
       if (last.stepId !== null) await setStepDone(db, last.stepId, false);
+      else if (last.type === 'done') await setTaskDone(db, last.taskId, false);
       else await addProgress(db, last.taskId, -1);
       setTaps((prev) => prev.slice(0, -1));
       setFocusId(last.taskId);
@@ -118,14 +123,23 @@ export default function HomeScreen() {
   };
 
   const today = toIsoDate(new Date());
-  const open = (tasks ?? []).filter((task) => !isCompleted(task)).sort(byDueDate);
-  const done = (tasks ?? []).filter(isCompleted).sort(byDueDate);
+  const all = tasks ?? [];
+  // Sayaçların bitişi yok; üst kart, pist ve bitenler yapılacak ve hedeflerden oluşur.
+  const open = all.filter((task) => task.kind !== 'counter' && !isCompleted(task)).sort(byDueDate);
+  const done = all.filter(isCompleted).sort(byDueDate);
+  const counters = all.filter((task) => task.kind === 'counter');
   const hero = open.find((task) => task.id === focusId) ?? open[0];
-  // Üstteki görev bugünün listesinde tekrar gösterilmez.
-  const planned = open.filter((task) =>
-    day === 0 ? task.id !== hero?.id : daysBetween(today, task.dueDate) >= day
-  );
-  const emptyText = error ? t('loadFailed') : tasks && tasks.length === 0 ? t('noTasks') : '';
+  const daysLeft = (task: Task) => (task.dueDate ? daysBetween(today, task.dueDate) : null);
+  // Üstteki görev bugünün listesinde tekrar gösterilmez. İleri bir günde yapılacak iş yalnızca
+  // bitiş gününde, hedef ise bitişine kadar her gün görünür.
+  const planned = open.filter((task) => {
+    if (day === 0) return task.id !== hero?.id;
+    const left = daysLeft(task);
+    return left !== null && (task.kind === 'todo' ? left === day : left >= day);
+  });
+  const todos = planned.filter((task) => task.kind === 'todo');
+  const goals = planned.filter((task) => task.kind === 'goal');
+  const emptyText = error ? t('loadFailed') : tasks && tasks.length === 0 ? t('noTasks') : t('allDone');
 
   const openTask = (id: number) => router.push({ pathname: '/task/[id]', params: { id } });
   const select = (task: Task) => {
@@ -152,23 +166,23 @@ export default function HomeScreen() {
                   {hero.title}
                 </Text>
               </Pressable>
-              <Text style={styles.heroWhen}>{dueText(hero.dueDate, today, t)}</Text>
+              <Text style={styles.heroWhen}>{hero.dueDate ? dueText(hero.dueDate, today, t) : t('noDate')}</Text>
               <View style={styles.dial}>
                 <Dial
                   percent={getPercent(hero)}
-                  value={`${hero.current}/${hero.target}`}
-                  hint={t(hero.kind === 'steps' ? 'tapStep' : 'tapAdd')}
-                  label={`${hero.title}, ${hero.current}/${hero.target}`}
+                  value={hero.target > 0 ? `${hero.current}/${hero.target}` : '✓'}
+                  hint={t(hero.kind === 'goal' ? 'tapAdd' : hero.nextStep !== null ? 'tapStep' : 'tapDone')}
+                  label={hero.target > 0 ? `${hero.title}, ${hero.current}/${hero.target}` : `${hero.title}, ${t('tapDone')}`}
                   onPress={() => act(hero)}
                 />
               </View>
-              {hero.nextStep !== null && hero.kind === 'steps' && <Text style={styles.step}>{hero.nextStep}</Text>}
+              {hero.nextStep !== null && <Text style={styles.step}>{hero.nextStep}</Text>}
               <Pressable style={styles.link} onPress={() => openTask(hero.id)} accessibilityRole="button">
                 <Text style={styles.linkText}>{t('openDetails')}</Text>
               </Pressable>
             </>
           ) : (
-            <Text style={styles.heroTitle}>{done.length > 0 ? t('allDone') : emptyText}</Text>
+            <Text style={styles.heroTitle}>{tasks || error ? emptyText : ''}</Text>
           )}
           {taps.length > 0 && (
             <Pressable style={styles.link} onPress={undoTap} accessibilityRole="button">
@@ -182,7 +196,7 @@ export default function HomeScreen() {
             {WEEK.map((offset) => {
               const date = dayDate(offset);
               const selected = offset === day;
-              const due = open.some((task) => daysBetween(today, task.dueDate) === offset);
+              const due = open.some((task) => daysLeft(task) === offset);
               return (
                 <Pressable
                   key={offset}
@@ -217,16 +231,45 @@ export default function HomeScreen() {
         <View style={styles.list}>
           {view === 'plan' ? (
             <>
-              {planned.map((task) => (
-                <TaskRow
-                  key={task.id}
-                  task={task}
-                  today={today}
-                  offset={day}
-                  onPress={() => select(task)}
-                  onAct={() => act(task)}
-                />
-              ))}
+              {[
+                { title: t('todos'), items: todos },
+                { title: t('goals'), items: goals },
+              ].map(
+                (group) =>
+                  group.items.length > 0 && (
+                    <View key={group.title}>
+                      <Text style={styles.groupTitle} accessibilityRole="header">
+                        {group.title} ({group.items.length})
+                      </Text>
+                      {group.items.map((task) => (
+                        <TaskRow
+                          key={task.id}
+                          task={task}
+                          today={today}
+                          offset={day}
+                          onPress={() => select(task)}
+                          onAct={() => act(task)}
+                        />
+                      ))}
+                    </View>
+                  )
+              )}
+              {day === 0 && counters.length > 0 && (
+                <>
+                  <Text style={styles.groupTitle} accessibilityRole="header">
+                    {t('counters')}
+                  </Text>
+                  {counters.map((task) => (
+                    <CounterRow
+                      key={task.id}
+                      task={task}
+                      today={today}
+                      onPress={() => openTask(task.id)}
+                      onAct={() => act(task)}
+                    />
+                  ))}
+                </>
+              )}
               {tasks && planned.length === 0 && day > 0 && <Text style={styles.empty}>{t('nothingPlanned')}</Text>}
             </>
           ) : (
@@ -236,7 +279,7 @@ export default function HomeScreen() {
                 <Text style={styles.rulerText}>+{TIMELINE_DAYS / 2}</Text>
                 <Text style={styles.rulerText}>{t('days14')}</Text>
               </View>
-              {open.map((task) => (
+              {open.filter((task) => task.dueDate !== null).map((task) => (
                 <TimelineRow
                   key={task.id}
                   task={task}
@@ -268,7 +311,9 @@ export default function HomeScreen() {
                     today={today}
                     offset={0}
                     onPress={() => openTask(task.id)}
-                    onAct={() => openTask(task.id)}
+                    onAct={() =>
+                      task.kind === 'todo' ? change(() => setTaskDone(db, task.id, false)) : openTask(task.id)
+                    }
                   />
                 ))}
             </>
@@ -309,6 +354,7 @@ const createStyles = (colors: Colors) =>
     list: { paddingHorizontal: 16, paddingBottom: 16 },
     ruler: { flexDirection: 'row', justifyContent: 'space-between', paddingRight: 60 },
     rulerText: { fontSize: 13, fontWeight: '600', color: colors.muted },
+    groupTitle: { marginTop: 8, fontSize: 18, fontWeight: '800', color: colors.text },
     doneToggle: { minHeight: 48, justifyContent: 'center' },
     doneText: { fontSize: 15, fontWeight: '600', color: colors.muted },
     empty: { padding: 24, textAlign: 'center', color: colors.muted },

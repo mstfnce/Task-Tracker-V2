@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProgressBar } from '../../../components/ProgressBar';
 import { TaskNotFound } from '../../../components/TaskNotFound';
 import { TaskNotes } from '../../../components/TaskNotes';
+import { WeekDots } from '../../../components/WeekDots';
 import { useSettings, useThemedStyles } from '../../../context/SettingsContext';
 import {
   addNote,
@@ -18,6 +19,7 @@ import {
   getSteps,
   getTask,
   setStepDone,
+  setTaskDone,
 } from '../../../db/tasks';
 import type { Colors } from '../../../theme/colors';
 import { getPercent, isCompleted, isOverdue, type Note, type ProgressEntry, type Step, type Task } from '../../../types/task';
@@ -124,6 +126,7 @@ export default function TaskDetailScreen() {
             {task.title}
           </Text>
 
+          {(task.kind === 'goal' || steps.length > 0) && (
           <View style={styles.group}>
             <Text style={styles.groupTitle}>{t('progress')}</Text>
             <View style={[styles.groupBody, styles.divider]}>
@@ -151,8 +154,56 @@ export default function TaskDetailScreen() {
               </Pressable>
             ))}
           </View>
+          )}
 
-          {task.kind === 'count' && (
+          {task.kind === 'todo' && (
+            <Pressable
+              style={styles.button}
+              onPress={() => change(() => setTaskDone(db, taskId, !task.done))}
+              accessibilityRole="button"
+            >
+              <Text style={styles.buttonText}>{t(task.done ? 'markUndone' : 'markDone')}</Text>
+            </Pressable>
+          )}
+
+          {task.kind === 'counter' && (
+            <>
+              <View style={styles.group}>
+                <Text style={styles.groupTitle}>{t('last7')}</Text>
+                <View style={[styles.groupBody, styles.divider]}>
+                  <WeekDots week={task.week} today={toIsoDate(new Date())} />
+                  <View style={styles.row}>
+                    <Text style={styles.info}>{t('totalDays').replace('{n}', String(task.activeDays))}</Text>
+                    {task.multiple && (
+                      <Text style={styles.info}>{t('totalCount').replace('{n}', String(task.current))}</Text>
+                    )}
+                    <Text style={styles.info}>{t('todayCount').replace('{n}', String(task.today))}</Text>
+                  </View>
+                </View>
+              </View>
+              <Pressable
+                style={[styles.button, !task.multiple && task.today > 0 && styles.disabled]}
+                disabled={!task.multiple && task.today > 0}
+                onPress={() => change(() => addProgress(db, taskId, 1))}
+                accessibilityRole="button"
+              >
+                <Text style={styles.buttonText}>
+                  {task.multiple ? '+1' : t(task.today > 0 ? 'doneToday' : 'didToday')}
+                </Text>
+              </Pressable>
+              {task.today > 0 && (
+                <Pressable
+                  style={styles.undo}
+                  onPress={() => change(() => addProgress(db, taskId, -1))}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.info}>{t('undoToday')}</Text>
+                </Pressable>
+              )}
+            </>
+          )}
+
+          {task.kind === 'goal' && (
             <>
               <View style={styles.controls}>
                 <Pressable
@@ -202,13 +253,15 @@ export default function TaskDetailScreen() {
             </View>
           )}
 
-          <View style={styles.group}>
-            <Text style={styles.groupTitle}>{t('dueDate')}</Text>
-            <Text style={[styles.groupBody, styles.divider, styles.bodyText, overdue && styles.overdue]}>
-              {formatDate(task.dueDate, language)}
-              {overdue ? ` · ${t('overdue')}` : ''}
-            </Text>
-          </View>
+          {task.dueDate !== null && (
+            <View style={styles.group}>
+              <Text style={styles.groupTitle}>{t('dueDate')}</Text>
+              <Text style={[styles.groupBody, styles.divider, styles.bodyText, overdue && styles.overdue]}>
+                {formatDate(task.dueDate, language)}
+                {overdue ? ` · ${t('overdue')}` : ''}
+              </Text>
+            </View>
+          )}
 
           <TaskNotes
             notes={notes}
@@ -216,7 +269,7 @@ export default function TaskDetailScreen() {
             onDelete={(noteId) => change(() => deleteNote(db, noteId))}
           />
 
-          {task.kind === 'count' && history.length > 0 && (
+          {task.kind !== 'todo' && history.length > 0 && (
             <View style={styles.group}>
               <Text style={styles.groupTitle}>{t('history')}</Text>
               <ScrollView style={[styles.history, styles.divider]} nestedScrollEnabled persistentScrollbar>
@@ -304,6 +357,7 @@ const createStyles = (colors: Colors) =>
     },
     buttonText: { fontSize: 16, fontWeight: 'bold', color: colors.onAccent },
     disabled: { opacity: 0.4 },
+    undo: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     error: { fontSize: 14, color: colors.danger },
     // Yaklaşık 4,5 satır: yarım görünen satır devamı olduğunu belli eder.
     history: { maxHeight: 208 },

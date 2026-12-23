@@ -41,7 +41,7 @@ export default function HistoryScreen() {
             <Text style={styles.date}>{formatTimestamp(item.createdAt, language)}</Text>
           </View>
           <Text style={styles.value} numberOfLines={2}>
-            {item.amount === null ? `✓ ${item.step}` : item.amount > 0 ? `+${item.amount}` : `−${-item.amount}`}
+            {item.amount === null ? `✓ ${item.step ?? ''}` : item.amount > 0 ? `+${item.amount}` : `−${-item.amount}`}
           </Text>
         </Pressable>
       )}
