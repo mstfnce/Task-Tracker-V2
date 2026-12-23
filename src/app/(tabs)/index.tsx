@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CounterRow } from '../../components/CounterRow';
 import { Dial } from '../../components/Dial';
 import { ExpandableRow } from '../../components/ExpandableRow';
+import { SectionHeader } from '../../components/SectionHeader';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { TaskRow } from '../../components/TaskRow';
 import { TimelineRow } from '../../components/TimelineRow';
@@ -261,9 +262,7 @@ export default function HomeScreen() {
                 (group) =>
                   group.items.length > 0 && (
                     <View key={group.title}>
-                      <Text style={styles.groupTitle} accessibilityRole="header">
-                        {group.title} ({group.items.length})
-                      </Text>
+                      <SectionHeader title={group.title} count={group.items.length} />
                       {group.items.map((task) => (
                         <ExpandableRow key={task.id} {...rowProps(task)}>
                           <TaskRow
@@ -280,9 +279,7 @@ export default function HomeScreen() {
               )}
               {day === 0 && counters.length > 0 && (
                 <>
-                  <Text style={styles.groupTitle} accessibilityRole="header">
-                    {t('counters')} ({counters.length})
-                  </Text>
+                  <SectionHeader title={t('counters')} count={counters.length} />
                   {counters.map((task) => (
                     <ExpandableRow key={task.id} {...rowProps(task)}>
                       <CounterRow
@@ -397,18 +394,6 @@ const createStyles = (colors: Colors) =>
     hint: { marginBottom: 8, fontSize: 13, color: colors.muted },
     ruler: { flexDirection: 'row', justifyContent: 'space-between', paddingRight: 60 },
     rulerText: { fontSize: 13, fontWeight: '600', color: colors.muted },
-    groupTitle: {
-      marginTop: 22,
-      marginBottom: 4,
-      paddingVertical: 8,
-      paddingHorizontal: 14,
-      borderRadius: 12,
-      overflow: 'hidden',
-      fontSize: 18,
-      fontWeight: '800',
-      color: colors.onStrong,
-      backgroundColor: colors.strong,
-    },
     doneToggle: { minHeight: 48, justifyContent: 'center' },
     doneText: { fontSize: 15, fontWeight: '600', color: colors.muted },
     empty: { padding: 24, textAlign: 'center', color: colors.muted },
