@@ -1,4 +1,6 @@
 const en = {
+  paceHint: '{n} a day is enough',
+  goalActivity: 'Today +{today}, worked on {days} days',
   seeDetails: 'See details',
   week1: '1 week',
   week2: '2 weeks',
@@ -45,8 +47,6 @@ const en = {
   daysLeft: '{n} days left',
   dueToday: 'due today',
   dueTomorrow: 'due tomorrow',
-  perDay: '/ day',
-  left: 'left',
   tapAdd: 'tap, +1',
   tapStep: 'tap to finish step',
   undoTap: 'Undo last tap',
@@ -111,6 +111,8 @@ const en = {
 export type TranslationKey = keyof typeof en;
 
 const tr: Record<TranslationKey, string> = {
+  paceHint: 'günde {n} yeter',
+  goalActivity: 'Bugün +{today}, toplam {days} gün çalıştın',
   seeDetails: 'Detayları gör',
   week1: '1 hafta',
   week2: '2 hafta',
@@ -157,8 +159,6 @@ const tr: Record<TranslationKey, string> = {
   daysLeft: '{n} gün kaldı',
   dueToday: 'bugün bitiyor',
   dueTomorrow: 'yarın bitiyor',
-  perDay: '/ gün',
-  left: 'kaldı',
   tapAdd: 'dokun, +1',
   tapStep: 'dokun, adımı bitir',
   undoTap: 'Son dokunuşu geri al',

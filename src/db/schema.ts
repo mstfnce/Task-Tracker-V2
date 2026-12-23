@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { sampleTasks } from '../data/sampleTasks';
-import { addProgress, insertTaskRows, purgeDeletedTasks } from './tasks';
+import { seedDemo } from './demo';
+import { purgeDeletedTasks } from './tasks';
 
 export const DATABASE_NAME = 'task-tracker.db';
 
@@ -95,19 +95,15 @@ export async function initDatabase(db: SQLiteDatabase) {
   if (version < MIGRATIONS.length) {
     await db.withTransactionAsync(async () => {
       for (const migration of MIGRATIONS.slice(version)) await db.execAsync(migration);
-      // Örnek görevler yalnızca geliştirme sırasında, boş veritabanına eklenir.
-      if (__DEV__ && version === 0) {
-        for (const task of sampleTasks) {
-          const id = await insertTaskRows(db, { ...task, steps: [...task.steps] });
-          if (task.current > 0) await addProgress(db, id, task.current);
-        }
-      }
       await db.execAsync(`PRAGMA user_version = ${MIGRATIONS.length}`);
     });
   }
 
   // SQLite yabancı anahtarları varsayılan olarak denetlemez, her bağlantıda açılması gerekir.
   await db.execAsync('PRAGMA foreign_keys = ON');
+
+  // Test verisi yalnızca geliştirme sürümünde.
+  if (__DEV__) await seedDemo(db);
 
   // Geri alma süresi dolmadan uygulama kapandıysa silme burada tamamlanır.
   await purgeDeletedTasks(db);

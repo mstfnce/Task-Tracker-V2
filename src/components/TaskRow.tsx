@@ -23,7 +23,9 @@ export function TaskRow({ task, today, offset, onPress, onAct }: Props) {
   const todo = task.kind === 'todo';
   const details = [
     todo && task.target > 0 ? t('subSteps').replace('{done}', String(task.current)).replace('{total}', String(task.target)) : '',
-    !todo && !done ? `${task.target - task.current} ${t('left')}` : '',
+    !todo && !done && task.dueDate
+      ? t('paceHint').replace('{n}', String(dailyShare(task, today, offset)))
+      : '',
     done ? t('completed') : task.dueDate ? dueText(task.dueDate, today, t) : t('noDate'),
   ]
     .filter(Boolean)
@@ -51,9 +53,15 @@ export function TaskRow({ task, today, offset, onPress, onAct }: Props) {
             {task.nextStep}
           </Text>
         )}
-        {!done && !todo && (
+        {!todo && (
           <Text style={styles.share}>
-            {dailyShare(task, today, offset)} <Text style={styles.unit}>{t('perDay')}</Text>
+            {task.current}
+            <Text style={styles.unit}>/{task.target}</Text>
+          </Text>
+        )}
+        {!todo && !done && (
+          <Text style={styles.sub}>
+            {t('goalActivity').replace('{today}', String(task.today)).replace('{days}', String(task.activeDays))}
           </Text>
         )}
         <Text style={[styles.sub, overdue && styles.late]}>{details}</Text>
@@ -87,7 +95,7 @@ const createStyles = (colors: Colors) =>
     title: { fontSize: 16, fontWeight: '600', color: colors.text },
     next: { fontSize: 15, fontWeight: '600', color: colors.text },
     share: { fontSize: 30, fontWeight: '800', color: colors.text },
-    unit: { fontSize: 14, fontWeight: '600' },
+    unit: { fontSize: 18, fontWeight: '600', color: colors.muted },
     sub: { fontSize: 13, color: colors.muted },
     late: { fontWeight: '600', color: colors.danger },
   });
