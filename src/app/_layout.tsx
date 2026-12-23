@@ -20,7 +20,7 @@ function Screens() {
   const { colors, isDark } = useSettings();
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
+      <Stack screenOptions={{ headerShown: false, animation: 'fade_from_bottom', contentStyle: { backgroundColor: colors.background } }} />
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </View>
   );

@@ -47,7 +47,7 @@ export function TimelineRow({ task, today, onPress, onAct }: Props) {
 
 const createStyles = (colors: Colors) =>
   StyleSheet.create({
-    lane: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
+    lane: { paddingVertical: 12 },
     top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     info: { flex: 1, minHeight: 48, justifyContent: 'center' },
     title: { fontSize: 16, fontWeight: '600', color: colors.text },

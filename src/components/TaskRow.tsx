@@ -70,8 +70,6 @@ const createStyles = (colors: Colors) =>
       alignItems: 'center',
       gap: 12,
       paddingVertical: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
     },
     checkArea: { width: 40, height: 48, alignItems: 'center', justifyContent: 'center' },
     check: {

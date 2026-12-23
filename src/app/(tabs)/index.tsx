@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CounterRow } from '../../components/CounterRow';
@@ -12,6 +12,7 @@ import { SegmentedControl } from '../../components/SegmentedControl';
 import { TaskRow } from '../../components/TaskRow';
 import { TimelineRow } from '../../components/TimelineRow';
 import { UndoBar } from '../../components/UndoBar';
+import { useFadeIn } from '../../components/useFadeIn';
 import { useSettings, useThemedStyles } from '../../context/SettingsContext';
 import {
   addProgress,
@@ -142,6 +143,9 @@ export default function HomeScreen() {
   const goals = planned.filter((task) => task.kind === 'goal');
   const emptyText = error ? t('loadFailed') : tasks && tasks.length === 0 ? t('noTasks') : t('allDone');
 
+  const heroFade = useFadeIn(hero?.id);
+  const listFade = useFadeIn(`${view}-${day}`);
+
   const openTask = (id: number) => router.push({ pathname: '/task/[id]', params: { id } });
   // Dokunulan satır açılır; açık yapılacak ya da hedefse üstteki daireye de geçer.
   const toggle = (task: Task) => {
@@ -164,40 +168,50 @@ export default function HomeScreen() {
     <View style={styles.flex}>
       <ScrollView style={styles.flex}>
         <View style={[styles.hero, { paddingTop: insets.top + 24 }]}>
-          {hero ? (
-            <>
-              <Pressable onPress={() => openTask(hero.id)} accessibilityRole="button">
-                <Text style={styles.heroTitle} accessibilityRole="header" numberOfLines={3}>
-                  {hero.title}
+          {/* Her parçanın yeri sabit; görev değişince alanın boyu oynamaz. */}
+          <Animated.View style={[styles.heroBody, { opacity: heroFade }]}>
+            {hero ? (
+              <>
+                <Pressable style={styles.titleSlot} onPress={() => openTask(hero.id)} accessibilityRole="button">
+                  <Text style={styles.heroTitle} accessibilityRole="header" numberOfLines={2}>
+                    {hero.title}
+                  </Text>
+                </Pressable>
+                <Text style={styles.heroWhen} numberOfLines={1}>
+                  {hero.dueDate ? dueText(hero.dueDate, today, t) : t('noDate')}
                 </Text>
+                <View style={styles.dial}>
+                  <Dial
+                    key={hero.id}
+                    percent={getPercent(hero)}
+                    value={hero.target > 0 ? `${hero.current}/${hero.target}` : '✓'}
+                    hint={t(hero.kind === 'goal' ? 'tapAdd' : hero.nextStep !== null ? 'tapStep' : 'tapDone')}
+                    label={hero.target > 0 ? `${hero.title}, ${hero.current}/${hero.target}` : `${hero.title}, ${t('tapDone')}`}
+                    onPress={() => act(hero)}
+                  />
+                </View>
+                <Text style={styles.step} numberOfLines={1}>
+                  {hero.nextStep ?? ' '}
+                </Text>
+                <Pressable
+                  style={({ pressed }) => [styles.details, pressed && styles.detailsPressed]}
+                  onPress={() => openTask(hero.id)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.detailsText}>{t('openDetails')} ›</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Text style={styles.heroTitle}>{tasks || error ? emptyText : ''}</Text>
+            )}
+          </Animated.View>
+          <View style={styles.undoSlot}>
+            {taps.length > 0 && (
+              <Pressable style={styles.link} onPress={undoTap} accessibilityRole="button">
+                <Text style={styles.linkText}>{t('undoTap')}</Text>
               </Pressable>
-              <Text style={styles.heroWhen}>{hero.dueDate ? dueText(hero.dueDate, today, t) : t('noDate')}</Text>
-              <View style={styles.dial}>
-                <Dial
-                  percent={getPercent(hero)}
-                  value={hero.target > 0 ? `${hero.current}/${hero.target}` : '✓'}
-                  hint={t(hero.kind === 'goal' ? 'tapAdd' : hero.nextStep !== null ? 'tapStep' : 'tapDone')}
-                  label={hero.target > 0 ? `${hero.title}, ${hero.current}/${hero.target}` : `${hero.title}, ${t('tapDone')}`}
-                  onPress={() => act(hero)}
-                />
-              </View>
-              {hero.nextStep !== null && <Text style={styles.step}>{hero.nextStep}</Text>}
-              <Pressable
-                style={({ pressed }) => [styles.details, pressed && styles.detailsPressed]}
-                onPress={() => openTask(hero.id)}
-                accessibilityRole="button"
-              >
-                <Text style={styles.detailsText}>{t('openDetails')} ›</Text>
-              </Pressable>
-            </>
-          ) : (
-            <Text style={styles.heroTitle}>{tasks || error ? emptyText : ''}</Text>
-          )}
-          {taps.length > 0 && (
-            <Pressable style={styles.link} onPress={undoTap} accessibilityRole="button">
-              <Text style={styles.linkText}>{t('undoTap')}</Text>
-            </Pressable>
-          )}
+            )}
+          </View>
         </View>
 
         {view === 'plan' && (
@@ -237,7 +251,7 @@ export default function HomeScreen() {
           />
         </View>
 
-        <View style={styles.list}>
+        <Animated.View style={[styles.list, { opacity: listFade }]}>
           {view === 'plan' ? (
             <>
               {[
@@ -332,7 +346,7 @@ export default function HomeScreen() {
                 ))}
             </>
           )}
-        </View>
+        </Animated.View>
       </ScrollView>
       {deleted && <UndoBar title={deleted.title} onUndo={() => change(() => restoreTask(db, deleted.id))} />}
     </View>
@@ -345,15 +359,18 @@ const createStyles = (colors: Colors) =>
     hero: {
       alignItems: 'center',
       paddingHorizontal: 22,
-      paddingBottom: 16,
+      paddingBottom: 6,
       borderBottomLeftRadius: 34,
       borderBottomRightRadius: 34,
       backgroundColor: colors.hero,
     },
     heroTitle: { fontSize: 28, lineHeight: 33, fontWeight: '800', textAlign: 'center', color: colors.heroText },
-    heroWhen: { marginTop: 4, fontSize: 15, fontWeight: '500', color: colors.heroAccent },
+    heroBody: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', minHeight: 398 },
+    titleSlot: { minHeight: 66, justifyContent: 'flex-end' },
+    undoSlot: { minHeight: 44, marginTop: 4 },
+    heroWhen: { minHeight: 20, marginTop: 4, fontSize: 15, fontWeight: '500', color: colors.heroAccent },
     dial: { marginTop: 16 },
-    step: { marginTop: 12, fontSize: 16, fontWeight: 'bold', textAlign: 'center', color: colors.heroText },
+    step: { minHeight: 22, marginTop: 12, fontSize: 16, fontWeight: 'bold', textAlign: 'center', color: colors.heroText },
     details: {
       minHeight: 48,
       marginTop: 14,

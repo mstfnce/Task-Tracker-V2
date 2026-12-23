@@ -48,8 +48,6 @@ const createStyles = (colors: Colors) =>
       alignItems: 'center',
       gap: 12,
       paddingVertical: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
     },
     info: { flex: 1, minHeight: 48, justifyContent: 'center' },
     title: { fontSize: 16, fontWeight: '600', color: colors.text },

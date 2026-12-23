@@ -1,43 +1,47 @@
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Animated, Pressable, StyleSheet, Text } from 'react-native';
 
 import { useSettings, useThemedStyles } from '../context/SettingsContext';
 import type { Colors } from '../theme/colors';
 
-type Props = {
-  expanded: boolean;
-  onDetails: () => void;
-  children: ReactNode;
-};
+const LINK_HEIGHT = 34;
 
-// Dokunulan satır büyür ve altında detay bağlantısı çıkar.
+type Props = { expanded: boolean; onDetails: () => void; children: ReactNode };
+
+// Dokunulan satırın altında küçük bir detay bağlantısı yumuşakça açılır.
 export function ExpandableRow({ expanded, onDetails, children }: Props) {
   const styles = useThemedStyles(createStyles);
   const { t } = useSettings();
+  const [progress] = useState(() => new Animated.Value(expanded ? 1 : 0));
+
+  useEffect(() => {
+    // Yükseklik de değiştiği için native sürücü kullanılamaz.
+    Animated.timing(progress, { toValue: expanded ? 1 : 0, duration: 220, useNativeDriver: false }).start();
+  }, [expanded, progress]);
+
+  const height = progress.interpolate({ inputRange: [0, 1], outputRange: [0, LINK_HEIGHT] });
 
   return (
-    <View style={expanded && styles.card}>
+    <Animated.View style={styles.row}>
       {children}
-      {expanded && (
-        <Pressable style={styles.link} onPress={onDetails} accessibilityRole="button" hitSlop={8}>
+      <Animated.View
+        style={[styles.slot, { height, opacity: progress }]}
+        pointerEvents={expanded ? 'auto' : 'none'}
+        accessibilityElementsHidden={!expanded}
+        importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}
+      >
+        <Pressable style={styles.link} onPress={onDetails} disabled={!expanded} accessibilityRole="button">
           <Text style={styles.text}>{t('seeDetails')} ›</Text>
         </Pressable>
-      )}
-    </View>
+      </Animated.View>
+    </Animated.View>
   );
 }
 
 const createStyles = (colors: Colors) =>
   StyleSheet.create({
-    card: {
-      marginVertical: 8,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: 20,
-      backgroundColor: colors.surface,
-      borderWidth: 2,
-      borderColor: colors.strong,
-    },
-    link: { minHeight: 36, alignSelf: 'flex-start', justifyContent: 'center' },
-    text: { fontSize: 14, fontWeight: '600', textDecorationLine: 'underline', color: colors.text },
+    row: { borderBottomWidth: 1, borderBottomColor: colors.border },
+    slot: { overflow: 'hidden' },
+    link: { height: LINK_HEIGHT, alignSelf: 'flex-start', paddingRight: 24 },
+    text: { fontSize: 14, fontWeight: '600', color: colors.strong },
   });
