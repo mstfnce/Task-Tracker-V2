@@ -7,12 +7,11 @@ import type { Colors } from '../theme/colors';
 type Props = {
   expanded: boolean;
   onDetails: () => void;
-  onFocus?: () => void; // görevi üstteki daireye alır
   children: ReactNode;
 };
 
-// Dokunulan satır büyür ve altında düğmeleri çıkar.
-export function ExpandableRow({ expanded, onDetails, onFocus, children }: Props) {
+// Dokunulan satır büyür ve altında detay bağlantısı çıkar.
+export function ExpandableRow({ expanded, onDetails, children }: Props) {
   const styles = useThemedStyles(createStyles);
   const { t } = useSettings();
 
@@ -20,16 +19,9 @@ export function ExpandableRow({ expanded, onDetails, onFocus, children }: Props)
     <View style={expanded && styles.card}>
       {children}
       {expanded && (
-        <View style={styles.actions}>
-          <Pressable style={[styles.button, styles.primary]} onPress={onDetails} accessibilityRole="button">
-            <Text style={[styles.text, styles.primaryText]}>{t('seeDetails')} ›</Text>
-          </Pressable>
-          {onFocus && (
-            <Pressable style={styles.button} onPress={onFocus} accessibilityRole="button">
-              <Text style={styles.text}>{t('toTop')}</Text>
-            </Pressable>
-          )}
-        </View>
+        <Pressable style={styles.link} onPress={onDetails} accessibilityRole="button" hitSlop={8}>
+          <Text style={styles.text}>{t('seeDetails')} ›</Text>
+        </Pressable>
       )}
     </View>
   );
@@ -46,16 +38,6 @@ const createStyles = (colors: Colors) =>
       borderWidth: 2,
       borderColor: colors.strong,
     },
-    actions: { flexDirection: 'row', gap: 8, paddingVertical: 8 },
-    button: {
-      flex: 1,
-      minHeight: 48,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: 24,
-      backgroundColor: colors.soft,
-    },
-    primary: { backgroundColor: colors.accent },
-    text: { fontSize: 16, fontWeight: 'bold', color: colors.text },
-    primaryText: { color: colors.onAccent },
+    link: { minHeight: 36, alignSelf: 'flex-start', justifyContent: 'center' },
+    text: { fontSize: 14, fontWeight: '600', textDecorationLine: 'underline', color: colors.text },
   });

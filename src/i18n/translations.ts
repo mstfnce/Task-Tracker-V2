@@ -1,6 +1,5 @@
 const en = {
   seeDetails: 'See details',
-  toTop: 'Move to top',
   week1: '1 week',
   week2: '2 weeks',
   timelineHint: 'Bar length: time left. Filled part: progress.',
@@ -113,7 +112,6 @@ export type TranslationKey = keyof typeof en;
 
 const tr: Record<TranslationKey, string> = {
   seeDetails: 'Detayları gör',
-  toTop: 'Daireye al',
   week1: '1 hafta',
   week2: '2 hafta',
   timelineHint: 'Çubuğun boyu kalan süre, dolu kısmı ilerleme.',

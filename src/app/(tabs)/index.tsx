@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CounterRow } from '../../components/CounterRow';
@@ -49,7 +49,6 @@ export default function HomeScreen() {
   const [showDone, setShowDone] = useState(false);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const busy = useRef(false); // kayıt bitmeden gelen ikinci dokunuş eski veriyle işlem yapmasın
-  const scroll = useRef<ScrollViewInstance>(null);
 
   const load = useCallback(async () => {
     try {
@@ -132,10 +131,10 @@ export default function HomeScreen() {
   const counters = all.filter((task) => task.kind === 'counter');
   const hero = open.find((task) => task.id === focusId) ?? open[0];
   const daysLeft = (task: Task) => (task.dueDate ? daysBetween(today, task.dueDate) : null);
-  // Üstteki görev bugünün listesinde tekrar gösterilmez. İleri bir günde yapılacak iş yalnızca
-  // bitiş gününde, hedef ise bitişine kadar her gün görünür.
+  // Üstteki görev listede de kalır ki dokunulan satır kaybolmasın. İleri bir günde yapılacak iş
+  // yalnızca bitiş gününde, hedef ise bitişine kadar her gün görünür.
   const planned = open.filter((task) => {
-    if (day === 0) return task.id !== hero?.id;
+    if (day === 0) return true;
     const left = daysLeft(task);
     return left !== null && (task.kind === 'todo' ? left === day : left >= day);
   });
@@ -144,18 +143,14 @@ export default function HomeScreen() {
   const emptyText = error ? t('loadFailed') : tasks && tasks.length === 0 ? t('noTasks') : t('allDone');
 
   const openTask = (id: number) => router.push({ pathname: '/task/[id]', params: { id } });
-  const toggle = (id: number) => setExpandedId((current) => (current === id ? null : id));
-  const moveToTop = (id: number) => {
-    setFocusId(id);
-    setExpandedId(null);
-    scroll.current?.scrollTo({ y: 0, animated: true });
+  // Dokunulan satır açılır; açık yapılacak ya da hedefse üstteki daireye de geçer.
+  const toggle = (task: Task) => {
+    setExpandedId((current) => (current === task.id ? null : task.id));
+    if (task.kind !== 'counter' && !isCompleted(task)) setFocusId(task.id);
   };
-  // Açık yapılacak ve hedefler üste alınabilir; üstte duran ve bitenler alınmaz.
   const rowProps = (task: Task) => ({
     expanded: expandedId === task.id,
     onDetails: () => openTask(task.id),
-    onFocus:
-      task.kind === 'counter' || isCompleted(task) || task.id === hero?.id ? undefined : () => moveToTop(task.id),
   });
 
   const dayDate = (offset: number) => {
@@ -167,7 +162,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.flex}>
-      <ScrollView ref={scroll} style={styles.flex}>
+      <ScrollView style={styles.flex}>
         <View style={[styles.hero, { paddingTop: insets.top + 24 }]}>
           {hero ? (
             <>
@@ -261,7 +256,7 @@ export default function HomeScreen() {
                             task={task}
                             today={today}
                             offset={day}
-                            onPress={() => toggle(task.id)}
+                            onPress={() => toggle(task)}
                             onAct={() => act(task)}
                           />
                         </ExpandableRow>
@@ -279,7 +274,7 @@ export default function HomeScreen() {
                       <CounterRow
                         task={task}
                         today={today}
-                        onPress={() => toggle(task.id)}
+                        onPress={() => toggle(task)}
                         onAct={() => act(task)}
                       />
                     </ExpandableRow>
@@ -301,7 +296,7 @@ export default function HomeScreen() {
                   <TimelineRow
                     task={task}
                     today={today}
-                    onPress={() => toggle(task.id)}
+                    onPress={() => toggle(task)}
                     onAct={() => act(task)}
                   />
                 </ExpandableRow>
@@ -328,7 +323,7 @@ export default function HomeScreen() {
                       task={task}
                       today={today}
                       offset={0}
-                      onPress={() => toggle(task.id)}
+                      onPress={() => toggle(task)}
                       onAct={() =>
                         task.kind === 'todo' ? change(() => setTaskDone(db, task.id, false)) : openTask(task.id)
                       }
