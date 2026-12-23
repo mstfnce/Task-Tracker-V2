@@ -177,8 +177,12 @@ export default function HomeScreen() {
                 />
               </View>
               {hero.nextStep !== null && <Text style={styles.step}>{hero.nextStep}</Text>}
-              <Pressable style={styles.link} onPress={() => openTask(hero.id)} accessibilityRole="button">
-                <Text style={styles.linkText}>{t('openDetails')}</Text>
+              <Pressable
+                style={({ pressed }) => [styles.details, pressed && styles.detailsPressed]}
+                onPress={() => openTask(hero.id)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.detailsText}>{t('openDetails')} ›</Text>
               </Pressable>
             </>
           ) : (
@@ -340,6 +344,17 @@ const createStyles = (colors: Colors) =>
     heroWhen: { marginTop: 4, fontSize: 15, fontWeight: '500', color: colors.heroAccent },
     dial: { marginTop: 16 },
     step: { marginTop: 12, fontSize: 16, fontWeight: 'bold', textAlign: 'center', color: colors.heroText },
+    details: {
+      minHeight: 48,
+      marginTop: 14,
+      paddingHorizontal: 32,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 24,
+      backgroundColor: colors.dial,
+    },
+    detailsPressed: { transform: [{ scale: 0.95 }] },
+    detailsText: { fontSize: 18, fontWeight: 'bold', color: colors.onDial },
     link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
     linkText: { fontSize: 15, fontWeight: '600', textDecorationLine: 'underline', color: colors.heroText },
     week: { flexDirection: 'row', gap: 5, paddingHorizontal: 14, paddingTop: 16 },
