@@ -281,7 +281,7 @@ export default function HomeScreen() {
               {day === 0 && counters.length > 0 && (
                 <>
                   <Text style={styles.groupTitle} accessibilityRole="header">
-                    {t('counters')}
+                    {t('counters')} ({counters.length})
                   </Text>
                   {counters.map((task) => (
                     <ExpandableRow key={task.id} {...rowProps(task)}>
@@ -397,7 +397,18 @@ const createStyles = (colors: Colors) =>
     hint: { marginBottom: 8, fontSize: 13, color: colors.muted },
     ruler: { flexDirection: 'row', justifyContent: 'space-between', paddingRight: 60 },
     rulerText: { fontSize: 13, fontWeight: '600', color: colors.muted },
-    groupTitle: { marginTop: 8, fontSize: 18, fontWeight: '800', color: colors.text },
+    groupTitle: {
+      marginTop: 22,
+      marginBottom: 4,
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+      borderRadius: 12,
+      overflow: 'hidden',
+      fontSize: 18,
+      fontWeight: '800',
+      color: colors.onStrong,
+      backgroundColor: colors.strong,
+    },
     doneToggle: { minHeight: 48, justifyContent: 'center' },
     doneText: { fontSize: 15, fontWeight: '600', color: colors.muted },
     empty: { padding: 24, textAlign: 'center', color: colors.muted },
