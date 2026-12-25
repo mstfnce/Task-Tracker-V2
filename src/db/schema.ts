@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { sampleTasks } from '../data/sampleTasks';
-import { addProgress, insertTaskRows, purgeDeletedTasks } from './tasks';
+import { seedDemo } from './demo';
+import { purgeDeletedTasks } from './tasks';
 
 export const DATABASE_NAME = 'task-tracker.db';
 
@@ -56,12 +56,38 @@ const MIGRATIONS = [
 
   CREATE INDEX idx_notes_task_id ON notes (task_id);
   `,
+  // Üç görev türü: CHECK ve NOT NULL değiştiği için tablo yeniden kurulur.
+  `
+  CREATE TABLE tasks_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK (kind IN ('todo', 'counter', 'goal')),
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL,
+    target INTEGER NOT NULL CHECK (target > 0),
+    due_date TEXT,
+    daily_multiple INTEGER NOT NULL DEFAULT 0,
+    done_at TEXT,
+    deleted_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  INSERT INTO tasks_new (id, kind, title, description, category, target, due_date, done_at, deleted_at, created_at)
+  SELECT id, CASE kind WHEN 'steps' THEN 'todo' ELSE 'goal' END, title, description, category, target, due_date,
+    CASE WHEN kind = 'steps' AND NOT EXISTS (SELECT 1 FROM steps s WHERE s.task_id = tasks.id AND s.done_at IS NULL)
+      THEN (SELECT MAX(s.done_at) FROM steps s WHERE s.task_id = tasks.id) END,
+    deleted_at, created_at
+  FROM tasks;
+
+  DROP TABLE tasks;
+  ALTER TABLE tasks_new RENAME TO tasks;
+  `,
 ];
 
 export async function initDatabase(db: SQLiteDatabase) {
   await db.execAsync('PRAGMA journal_mode = WAL');
-  // SQLite yabancı anahtarları varsayılan olarak denetlemez, her bağlantıda açılması gerekir.
-  await db.execAsync('PRAGMA foreign_keys = ON');
+  // Tablo yeniden kurulurken eski tablonun silinmesi adımları ve notları da silmesin.
+  await db.execAsync('PRAGMA foreign_keys = OFF');
 
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const version = row?.user_version ?? 0;
@@ -69,16 +95,15 @@ export async function initDatabase(db: SQLiteDatabase) {
   if (version < MIGRATIONS.length) {
     await db.withTransactionAsync(async () => {
       for (const migration of MIGRATIONS.slice(version)) await db.execAsync(migration);
-      // Örnek görevler yalnızca geliştirme sırasında, boş veritabanına eklenir.
-      if (__DEV__ && version === 0) {
-        for (const task of sampleTasks) {
-          const id = await insertTaskRows(db, { ...task, steps: [...task.steps] });
-          await addProgress(db, id, task.current);
-        }
-      }
       await db.execAsync(`PRAGMA user_version = ${MIGRATIONS.length}`);
     });
   }
+
+  // SQLite yabancı anahtarları varsayılan olarak denetlemez, her bağlantıda açılması gerekir.
+  await db.execAsync('PRAGMA foreign_keys = ON');
+
+  // Test verisi yalnızca geliştirme sürümünde.
+  if (__DEV__) await seedDemo(db);
 
   // Geri alma süresi dolmadan uygulama kapandıysa silme burada tamamlanır.
   await purgeDeletedTasks(db);

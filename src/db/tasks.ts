@@ -2,6 +2,12 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { Note, ProgressEntry, Step, Task, TaskInput } from '../types/task';
 
+const LOCAL_DAY = `date(p.created_at, 'localtime')`;
+
+// Sayaçta bir gün, o günün toplamı sıfırdan büyükse sayılır (geri alma eksi kayıt yazar).
+const COUNTED_DAYS = `SELECT ${LOCAL_DAY} AS day FROM progress_entries p
+  WHERE p.task_id = t.id GROUP BY day HAVING SUM(p.amount) > 0`;
+
 const SELECT_TASKS = `
   SELECT
     t.id,
@@ -11,27 +17,44 @@ const SELECT_TASKS = `
     t.category,
     t.due_date AS dueDate,
     date(t.created_at, 'localtime') AS createdDate,
+    t.done_at IS NOT NULL AS done,
+    t.daily_multiple AS multiple,
     (SELECT s.id FROM steps s WHERE s.task_id = t.id AND s.done_at IS NULL ORDER BY s.position, s.id LIMIT 1)
       AS nextStepId,
     (SELECT s.title FROM steps s WHERE s.task_id = t.id AND s.done_at IS NULL ORDER BY s.position, s.id LIMIT 1)
       AS nextStep,
     CASE t.kind
-      WHEN 'steps' THEN (SELECT COUNT(*) FROM steps s WHERE s.task_id = t.id)
+      WHEN 'todo' THEN (SELECT COUNT(*) FROM steps s WHERE s.task_id = t.id)
       ELSE t.target
     END AS target,
     CASE t.kind
-      WHEN 'steps' THEN (SELECT COUNT(*) FROM steps s WHERE s.task_id = t.id AND s.done_at IS NOT NULL)
+      WHEN 'todo' THEN (SELECT COUNT(*) FROM steps s WHERE s.task_id = t.id AND s.done_at IS NOT NULL)
       ELSE COALESCE((SELECT SUM(p.amount) FROM progress_entries p WHERE p.task_id = t.id), 0)
-    END AS current
+    END AS current,
+    COALESCE((SELECT SUM(p.amount) FROM progress_entries p
+      WHERE p.task_id = t.id AND ${LOCAL_DAY} = date('now', 'localtime')), 0) AS today,
+    (SELECT COUNT(*) FROM (${COUNTED_DAYS})) AS activeDays,
+    (SELECT group_concat(day) FROM (${COUNTED_DAYS}) WHERE day >= date('now', 'localtime', '-6 days')) AS week
   FROM tasks t
 `;
 
-export function getTasks(db: SQLiteDatabase) {
-  return db.getAllAsync<Task>(`${SELECT_TASKS} WHERE t.deleted_at IS NULL ORDER BY t.id`);
+type TaskRecord = Omit<Task, 'done' | 'multiple' | 'week'> & { done: number; multiple: number; week: string | null };
+
+const toTask = (row: TaskRecord): Task => ({
+  ...row,
+  done: row.done === 1,
+  multiple: row.multiple === 1,
+  week: row.week ? row.week.split(',') : [],
+});
+
+export async function getTasks(db: SQLiteDatabase) {
+  const rows = await db.getAllAsync<TaskRecord>(`${SELECT_TASKS} WHERE t.deleted_at IS NULL ORDER BY t.id`);
+  return rows.map(toTask);
 }
 
-export function getTask(db: SQLiteDatabase, id: number) {
-  return db.getFirstAsync<Task>(`${SELECT_TASKS} WHERE t.id = ? AND t.deleted_at IS NULL`, id);
+export async function getTask(db: SQLiteDatabase, id: number) {
+  const row = await db.getFirstAsync<TaskRecord>(`${SELECT_TASKS} WHERE t.id = ? AND t.deleted_at IS NULL`, id);
+  return row && toTask(row);
 }
 
 export async function getSteps(db: SQLiteDatabase, taskId: number): Promise<Step[]> {
@@ -65,19 +88,33 @@ export async function deleteNote(db: SQLiteDatabase, id: number) {
   await db.runAsync('DELETE FROM notes WHERE id = ?', id);
 }
 
-// Adımlı görevin hedefi adım sayısından hesaplanır; sütun boş kalamadığı için 1 yazılır.
-const storedTarget = (task: TaskInput) => (task.kind === 'steps' ? 1 : task.target);
+// Yalnızca hedefin miktarı vardır; sütun boş kalamadığı için diğerlerine 1 yazılır.
+const storedTarget = (task: TaskInput) => (task.kind === 'goal' ? task.target : 1);
+
+// Alt adımı olan yapılacak iş, hepsi işaretlenince biter; biri açıksa biter sayılmaz.
+async function syncTodo(db: SQLiteDatabase, taskId: number) {
+  await db.runAsync(
+    `UPDATE tasks SET done_at = CASE
+       WHEN EXISTS (SELECT 1 FROM steps s WHERE s.task_id = tasks.id AND s.done_at IS NULL) THEN NULL
+       ELSE COALESCE(done_at, datetime('now'))
+     END
+     WHERE id = ? AND kind = 'todo' AND EXISTS (SELECT 1 FROM steps s WHERE s.task_id = tasks.id)`,
+    taskId
+  );
+}
 
 // Kendi transaction'ını açmaz; çağıran açmalıdır.
 export async function insertTaskRows(db: SQLiteDatabase, task: TaskInput) {
   const { lastInsertRowId } = await db.runAsync(
-    'INSERT INTO tasks (kind, title, description, category, target, due_date) VALUES (?, ?, ?, ?, ?, ?)',
+    `INSERT INTO tasks (kind, title, description, category, target, due_date, daily_multiple)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
     task.kind,
     task.title,
     task.description,
     task.category,
     storedTarget(task),
-    task.dueDate
+    task.dueDate,
+    task.multiple ? 1 : 0
   );
   for (const [position, step] of task.steps.entries()) {
     await db.runAsync(
@@ -100,12 +137,14 @@ export function insertTask(db: SQLiteDatabase, task: TaskInput) {
 export function updateTask(db: SQLiteDatabase, id: number, task: TaskInput) {
   return db.withTransactionAsync(async () => {
     const result = await db.runAsync(
-      'UPDATE tasks SET title = ?, description = ?, category = ?, target = ?, due_date = ? WHERE id = ?',
+      `UPDATE tasks SET title = ?, description = ?, category = ?, target = ?, due_date = ?, daily_multiple = ?
+       WHERE id = ?`,
       task.title,
       task.description,
       task.category,
       storedTarget(task),
       task.dueDate,
+      task.multiple ? 1 : 0,
       id
     );
     if (result.changes === 0) throw new Error(`Görev bulunamadı: ${id}`);
@@ -127,18 +166,29 @@ export function updateTask(db: SQLiteDatabase, id: number, task: TaskInput) {
         );
       }
     }
+    await syncTodo(db, id);
   });
 }
 
-// Toplam 0'ın altına inmez, hedefi aşmaz. Sınır tek sorguda uygulanır; hızlı dokunuşlar da güvenlidir.
+// Sınırlar tek sorguda uygulanır; hızlı dokunuşlar da güvenlidir.
+// Hedef: toplam 0'ın altına inmez, hedefi aşmaz. Sayaç: yalnızca bugünkü kayıt geri alınır;
+// günde bir sayılan sayaç bugün 1'i geçemez.
 export async function addProgress(db: SQLiteDatabase, taskId: number, amount: number) {
   await db.runAsync(
     `INSERT INTO progress_entries (task_id, amount)
      SELECT id, allowed FROM (
-       SELECT id, MAX(MIN($amount, MAX(target - total, 0)), -total) AS allowed FROM (
-         SELECT t.id, t.target,
-           COALESCE((SELECT SUM(p.amount) FROM progress_entries p WHERE p.task_id = t.id), 0) AS total
-         FROM tasks t WHERE t.id = $id AND t.kind = 'count'
+       SELECT id,
+         CASE
+           WHEN kind = 'goal' THEN MAX(MIN($amount, MAX(target - total, 0)), -total)
+           WHEN daily_multiple THEN MAX($amount, -today)
+           ELSE MAX(MIN($amount, MAX(1 - today, 0)), -today)
+         END AS allowed
+       FROM (
+         SELECT t.id, t.kind, t.target, t.daily_multiple,
+           COALESCE((SELECT SUM(p.amount) FROM progress_entries p WHERE p.task_id = t.id), 0) AS total,
+           COALESCE((SELECT SUM(p.amount) FROM progress_entries p
+             WHERE p.task_id = t.id AND ${LOCAL_DAY} = date('now', 'localtime')), 0) AS today
+         FROM tasks t WHERE t.id = $id AND t.kind <> 'todo'
        )
      ) WHERE allowed <> 0`,
     { $id: taskId, $amount: amount }
@@ -146,10 +196,22 @@ export async function addProgress(db: SQLiteDatabase, taskId: number, amount: nu
 }
 
 export async function setStepDone(db: SQLiteDatabase, stepId: number, done: boolean) {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `UPDATE steps SET done_at = CASE WHEN ? THEN datetime('now') END WHERE id = ?`,
+      done ? 1 : 0,
+      stepId
+    );
+    const step = await db.getFirstAsync<{ taskId: number }>('SELECT task_id AS taskId FROM steps WHERE id = ?', stepId);
+    if (step) await syncTodo(db, step.taskId);
+  });
+}
+
+export async function setTaskDone(db: SQLiteDatabase, id: number, done: boolean) {
   await db.runAsync(
-    `UPDATE steps SET done_at = CASE WHEN ? THEN datetime('now') END WHERE id = ?`,
+    `UPDATE tasks SET done_at = CASE WHEN ? THEN datetime('now') END WHERE id = ? AND kind = 'todo'`,
     done ? 1 : 0,
-    stepId
+    id
   );
 }
 
@@ -175,7 +237,7 @@ export type Activity = {
   key: string;
   taskId: number;
   title: string;
-  amount: number | null; // adımda null
+  amount: number | null; // adımda ve yapılacak işte null
   step: string | null;
   createdAt: string;
 };
@@ -187,6 +249,10 @@ export function getActivity(db: SQLiteDatabase) {
      UNION ALL
      SELECT 's' || s.id, t.id, t.title, NULL, s.title, s.done_at
      FROM steps s JOIN tasks t ON t.id = s.task_id WHERE t.deleted_at IS NULL AND s.done_at IS NOT NULL
+     UNION ALL
+     SELECT 't' || t.id, t.id, t.title, NULL, NULL, t.done_at
+     FROM tasks t WHERE t.deleted_at IS NULL AND t.done_at IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM steps s WHERE s.task_id = t.id)
      ORDER BY createdAt DESC LIMIT 200`
   );
 }

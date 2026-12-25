@@ -2,14 +2,18 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Alert, Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CounterRow } from '../../components/CounterRow';
 import { Dial } from '../../components/Dial';
+import { ExpandableRow } from '../../components/ExpandableRow';
+import { SectionHeader } from '../../components/SectionHeader';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { TaskRow } from '../../components/TaskRow';
-import { TimelineRow, TIMELINE_DAYS } from '../../components/TimelineRow';
+import { TimelineRow } from '../../components/TimelineRow';
 import { UndoBar } from '../../components/UndoBar';
+import { useFadeIn } from '../../components/useFadeIn';
 import { useSettings, useThemedStyles } from '../../context/SettingsContext';
 import {
   addProgress,
@@ -18,6 +22,7 @@ import {
   purgeDeletedTasks,
   restoreTask,
   setStepDone,
+  setTaskDone,
 } from '../../db/tasks';
 import type { Colors } from '../../theme/colors';
 import { byDueDate, daysBetween, getPercent, isCompleted, type Task } from '../../types/task';
@@ -25,7 +30,7 @@ import { parseIsoDate, toIsoDate } from '../../utils/date';
 import { dueText } from '../../utils/due';
 
 type HomeView = 'plan' | 'timeline';
-type Tap = { taskId: number; stepId: number | null };
+type Tap = { taskId: number; stepId: number | null; type: 'step' | 'done' | 'amount' };
 
 const UNDO_MS = 6000;
 const WEEK = [0, 1, 2, 3, 4, 5, 6];
@@ -44,8 +49,8 @@ export default function HomeScreen() {
   const [focusId, setFocusId] = useState<number | null>(null);
   const [taps, setTaps] = useState<Tap[]>([]);
   const [showDone, setShowDone] = useState(false);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
   const busy = useRef(false); // kayıt bitmeden gelen ikinci dokunuş eski veriyle işlem yapmasın
-  const scroll = useRef<ScrollViewInstance>(null);
 
   const load = useCallback(async () => {
     try {
@@ -100,10 +105,12 @@ export default function HomeScreen() {
 
   const act = (task: Task) =>
     change(async () => {
-      const stepId = task.kind === 'steps' ? task.nextStepId : null;
+      const stepId = task.kind === 'todo' ? task.nextStepId : null;
+      const type = stepId !== null ? 'step' : task.kind === 'todo' ? 'done' : 'amount';
       if (stepId !== null) await setStepDone(db, stepId, true);
+      else if (type === 'done') await setTaskDone(db, task.id, true);
       else await addProgress(db, task.id, 1);
-      setTaps((prev) => [...prev, { taskId: task.id, stepId }]);
+      setTaps((prev) => [...prev, { taskId: task.id, stepId, type }]);
     });
 
   const undoTap = () => {
@@ -111,6 +118,7 @@ export default function HomeScreen() {
     if (!last) return;
     change(async () => {
       if (last.stepId !== null) await setStepDone(db, last.stepId, false);
+      else if (last.type === 'done') await setTaskDone(db, last.taskId, false);
       else await addProgress(db, last.taskId, -1);
       setTaps((prev) => prev.slice(0, -1));
       setFocusId(last.taskId);
@@ -118,21 +126,37 @@ export default function HomeScreen() {
   };
 
   const today = toIsoDate(new Date());
-  const open = (tasks ?? []).filter((task) => !isCompleted(task)).sort(byDueDate);
-  const done = (tasks ?? []).filter(isCompleted).sort(byDueDate);
+  const all = tasks ?? [];
+  // Sayaçların bitişi yok; üst kart, pist ve bitenler yapılacak ve hedeflerden oluşur.
+  const open = all.filter((task) => task.kind !== 'counter' && !isCompleted(task)).sort(byDueDate);
+  const done = all.filter(isCompleted).sort(byDueDate);
+  const counters = all.filter((task) => task.kind === 'counter');
   const hero = open.find((task) => task.id === focusId) ?? open[0];
-  // Üstteki görev bugünün listesinde tekrar gösterilmez.
-  const planned = open.filter((task) =>
-    day === 0 ? task.id !== hero?.id : daysBetween(today, task.dueDate) >= day
-  );
-  const emptyText = error ? t('loadFailed') : tasks && tasks.length === 0 ? t('noTasks') : '';
+  const daysLeft = (task: Task) => (task.dueDate ? daysBetween(today, task.dueDate) : null);
+  // Üstteki görev listede de kalır ki dokunulan satır kaybolmasın. İleri bir günde yapılacak iş
+  // yalnızca bitiş gününde, hedef ise bitişine kadar her gün görünür.
+  const planned = open.filter((task) => {
+    if (day === 0) return true;
+    const left = daysLeft(task);
+    return left !== null && (task.kind === 'todo' ? left === day : left >= day);
+  });
+  const todos = planned.filter((task) => task.kind === 'todo');
+  const goals = planned.filter((task) => task.kind === 'goal');
+  const emptyText = error ? t('loadFailed') : tasks && tasks.length === 0 ? t('noTasks') : t('allDone');
+
+  const heroFade = useFadeIn(hero?.id);
+  const listFade = useFadeIn(`${view}-${day}`);
 
   const openTask = (id: number) => router.push({ pathname: '/task/[id]', params: { id } });
-  const select = (task: Task) => {
-    if (isCompleted(task)) return openTask(task.id);
-    setFocusId(task.id);
-    scroll.current?.scrollTo({ y: 0, animated: true });
+  // Dokunulan satır açılır; açık yapılacak ya da hedefse üstteki daireye de geçer.
+  const toggle = (task: Task) => {
+    setExpandedId((current) => (current === task.id ? null : task.id));
+    if (task.kind !== 'counter' && !isCompleted(task)) setFocusId(task.id);
   };
+  const rowProps = (task: Task) => ({
+    expanded: expandedId === task.id,
+    onDetails: () => openTask(task.id),
+  });
 
   const dayDate = (offset: number) => {
     const date = parseIsoDate(today);
@@ -143,38 +167,52 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.flex}>
-      <ScrollView ref={scroll} style={styles.flex}>
+      <ScrollView style={styles.flex}>
         <View style={[styles.hero, { paddingTop: insets.top + 24 }]}>
-          {hero ? (
-            <>
-              <Pressable onPress={() => openTask(hero.id)} accessibilityRole="button">
-                <Text style={styles.heroTitle} accessibilityRole="header" numberOfLines={3}>
-                  {hero.title}
+          {/* Her parçanın yeri sabit; görev değişince alanın boyu oynamaz. */}
+          <Animated.View style={[styles.heroBody, { opacity: heroFade }]}>
+            {hero ? (
+              <>
+                <Pressable style={styles.titleSlot} onPress={() => openTask(hero.id)} accessibilityRole="button">
+                  <Text style={styles.heroTitle} accessibilityRole="header" numberOfLines={2}>
+                    {hero.title}
+                  </Text>
+                </Pressable>
+                <Text style={styles.heroWhen} numberOfLines={1}>
+                  {hero.dueDate ? dueText(hero.dueDate, today, t) : t('noDate')}
                 </Text>
+                <View style={styles.dial}>
+                  <Dial
+                    key={hero.id}
+                    percent={getPercent(hero)}
+                    value={hero.target > 0 ? `${hero.current}/${hero.target}` : '✓'}
+                    hint={t(hero.kind === 'goal' ? 'tapAdd' : hero.nextStep !== null ? 'tapStep' : 'tapDone')}
+                    label={hero.target > 0 ? `${hero.title}, ${hero.current}/${hero.target}` : `${hero.title}, ${t('tapDone')}`}
+                    onPress={() => act(hero)}
+                  />
+                </View>
+                <Text style={styles.step} numberOfLines={1}>
+                  {hero.nextStep ?? ' '}
+                </Text>
+                <Pressable
+                  style={({ pressed }) => [styles.details, pressed && styles.detailsPressed]}
+                  onPress={() => openTask(hero.id)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.detailsText}>{t('openDetails')} ›</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Text style={styles.heroTitle}>{tasks || error ? emptyText : ''}</Text>
+            )}
+          </Animated.View>
+          <View style={styles.undoSlot}>
+            {taps.length > 0 && (
+              <Pressable style={styles.link} onPress={undoTap} accessibilityRole="button">
+                <Text style={styles.linkText}>{t('undoTap')}</Text>
               </Pressable>
-              <Text style={styles.heroWhen}>{dueText(hero.dueDate, today, t)}</Text>
-              <View style={styles.dial}>
-                <Dial
-                  percent={getPercent(hero)}
-                  value={`${hero.current}/${hero.target}`}
-                  hint={t(hero.kind === 'steps' ? 'tapStep' : 'tapAdd')}
-                  label={`${hero.title}, ${hero.current}/${hero.target}`}
-                  onPress={() => act(hero)}
-                />
-              </View>
-              {hero.nextStep !== null && hero.kind === 'steps' && <Text style={styles.step}>{hero.nextStep}</Text>}
-              <Pressable style={styles.link} onPress={() => openTask(hero.id)} accessibilityRole="button">
-                <Text style={styles.linkText}>{t('openDetails')}</Text>
-              </Pressable>
-            </>
-          ) : (
-            <Text style={styles.heroTitle}>{done.length > 0 ? t('allDone') : emptyText}</Text>
-          )}
-          {taps.length > 0 && (
-            <Pressable style={styles.link} onPress={undoTap} accessibilityRole="button">
-              <Text style={styles.linkText}>{t('undoTap')}</Text>
-            </Pressable>
-          )}
+            )}
+          </View>
         </View>
 
         {view === 'plan' && (
@@ -182,7 +220,7 @@ export default function HomeScreen() {
             {WEEK.map((offset) => {
               const date = dayDate(offset);
               const selected = offset === day;
-              const due = open.some((task) => daysBetween(today, task.dueDate) === offset);
+              const due = open.some((task) => daysLeft(task) === offset);
               return (
                 <Pressable
                   key={offset}
@@ -214,36 +252,65 @@ export default function HomeScreen() {
           />
         </View>
 
-        <View style={styles.list}>
+        <Animated.View style={[styles.list, { opacity: listFade }]}>
           {view === 'plan' ? (
             <>
-              {planned.map((task) => (
-                <TaskRow
-                  key={task.id}
-                  task={task}
-                  today={today}
-                  offset={day}
-                  onPress={() => select(task)}
-                  onAct={() => act(task)}
-                />
-              ))}
+              {[
+                { title: t('todos'), items: todos },
+                { title: t('goals'), items: goals },
+              ].map(
+                (group) =>
+                  group.items.length > 0 && (
+                    <View key={group.title}>
+                      <SectionHeader title={group.title} count={group.items.length} />
+                      {group.items.map((task) => (
+                        <ExpandableRow key={task.id} {...rowProps(task)}>
+                          <TaskRow
+                            task={task}
+                            today={today}
+                            offset={day}
+                            onPress={() => toggle(task)}
+                            onAct={() => act(task)}
+                          />
+                        </ExpandableRow>
+                      ))}
+                    </View>
+                  )
+              )}
+              {day === 0 && counters.length > 0 && (
+                <>
+                  <SectionHeader title={t('counters')} count={counters.length} />
+                  {counters.map((task) => (
+                    <ExpandableRow key={task.id} {...rowProps(task)}>
+                      <CounterRow
+                        task={task}
+                        today={today}
+                        onPress={() => toggle(task)}
+                        onAct={() => act(task)}
+                      />
+                    </ExpandableRow>
+                  ))}
+                </>
+              )}
               {tasks && planned.length === 0 && day > 0 && <Text style={styles.empty}>{t('nothingPlanned')}</Text>}
             </>
           ) : (
             <>
+              <Text style={styles.hint}>{t('timelineHint')}</Text>
               <View style={styles.ruler}>
                 <Text style={styles.rulerText}>{t('today')}</Text>
-                <Text style={styles.rulerText}>+{TIMELINE_DAYS / 2}</Text>
-                <Text style={styles.rulerText}>{t('days14')}</Text>
+                <Text style={styles.rulerText}>{t('week1')}</Text>
+                <Text style={styles.rulerText}>{t('week2')}</Text>
               </View>
-              {open.map((task) => (
-                <TimelineRow
-                  key={task.id}
-                  task={task}
-                  today={today}
-                  onPress={() => select(task)}
-                  onAct={() => act(task)}
-                />
+              {open.filter((task) => task.dueDate !== null).map((task) => (
+                <ExpandableRow key={task.id} {...rowProps(task)}>
+                  <TimelineRow
+                    task={task}
+                    today={today}
+                    onPress={() => toggle(task)}
+                    onAct={() => act(task)}
+                  />
+                </ExpandableRow>
               ))}
             </>
           )}
@@ -262,18 +329,21 @@ export default function HomeScreen() {
               </Pressable>
               {showDone &&
                 done.map((task) => (
-                  <TaskRow
-                    key={task.id}
-                    task={task}
-                    today={today}
-                    offset={0}
-                    onPress={() => openTask(task.id)}
-                    onAct={() => openTask(task.id)}
-                  />
+                  <ExpandableRow key={task.id} {...rowProps(task)}>
+                    <TaskRow
+                      task={task}
+                      today={today}
+                      offset={0}
+                      onPress={() => toggle(task)}
+                      onAct={() =>
+                        task.kind === 'todo' ? change(() => setTaskDone(db, task.id, false)) : openTask(task.id)
+                      }
+                    />
+                  </ExpandableRow>
                 ))}
             </>
           )}
-        </View>
+        </Animated.View>
       </ScrollView>
       {deleted && <UndoBar title={deleted.title} onUndo={() => change(() => restoreTask(db, deleted.id))} />}
     </View>
@@ -286,15 +356,29 @@ const createStyles = (colors: Colors) =>
     hero: {
       alignItems: 'center',
       paddingHorizontal: 22,
-      paddingBottom: 16,
+      paddingBottom: 6,
       borderBottomLeftRadius: 34,
       borderBottomRightRadius: 34,
       backgroundColor: colors.hero,
     },
     heroTitle: { fontSize: 28, lineHeight: 33, fontWeight: '800', textAlign: 'center', color: colors.heroText },
-    heroWhen: { marginTop: 4, fontSize: 15, fontWeight: '500', color: colors.heroAccent },
+    heroBody: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', minHeight: 398 },
+    titleSlot: { minHeight: 66, justifyContent: 'flex-end' },
+    undoSlot: { minHeight: 44, marginTop: 4 },
+    heroWhen: { minHeight: 20, marginTop: 4, fontSize: 15, fontWeight: '500', color: colors.heroAccent },
     dial: { marginTop: 16 },
-    step: { marginTop: 12, fontSize: 16, fontWeight: 'bold', textAlign: 'center', color: colors.heroText },
+    step: { minHeight: 22, marginTop: 12, fontSize: 16, fontWeight: 'bold', textAlign: 'center', color: colors.heroText },
+    details: {
+      minHeight: 48,
+      marginTop: 14,
+      paddingHorizontal: 32,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 24,
+      backgroundColor: colors.dial,
+    },
+    detailsPressed: { transform: [{ scale: 0.95 }] },
+    detailsText: { fontSize: 18, fontWeight: 'bold', color: colors.onDial },
     link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
     linkText: { fontSize: 15, fontWeight: '600', textDecorationLine: 'underline', color: colors.heroText },
     week: { flexDirection: 'row', gap: 5, paddingHorizontal: 14, paddingTop: 16 },
@@ -307,6 +391,7 @@ const createStyles = (colors: Colors) =>
     dotDue: { backgroundColor: colors.danger },
     switch: { margin: 14 },
     list: { paddingHorizontal: 16, paddingBottom: 16 },
+    hint: { marginBottom: 8, fontSize: 13, color: colors.muted },
     ruler: { flexDirection: 'row', justifyContent: 'space-between', paddingRight: 60 },
     rulerText: { fontSize: 13, fontWeight: '600', color: colors.muted },
     doneToggle: { minHeight: 48, justifyContent: 'center' },

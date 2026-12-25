@@ -6,7 +6,7 @@ import { daysBetween, getPercent, isBehind, isCompleted, type Task } from '../ty
 import { dueText } from '../utils/due';
 import { RoundAction } from './RoundAction';
 
-export const TIMELINE_DAYS = 14;
+const TIMELINE_DAYS = 14;
 const TICKS = Array.from({ length: TIMELINE_DAYS }, (_, i) => i);
 
 type Props = { task: Task; today: string; onPress: () => void; onAct: () => void };
@@ -16,7 +16,7 @@ export function TimelineRow({ task, today, onPress, onAct }: Props) {
   const styles = useThemedStyles(createStyles);
   const { t } = useSettings();
   const behind = isBehind(task, today);
-  const days = daysBetween(today, task.dueDate);
+  const days = task.dueDate ? daysBetween(today, task.dueDate) : 0; // pistte yalnızca tarihliler
   const width = (Math.min(Math.max(days, 1), TIMELINE_DAYS) / TIMELINE_DAYS) * 100;
 
   return (
@@ -27,7 +27,8 @@ export function TimelineRow({ task, today, onPress, onAct }: Props) {
             {task.title}
           </Text>
           <Text style={[styles.sub, behind && styles.late]}>
-            {task.current}/{task.target}, {isCompleted(task) ? t('completed') : dueText(task.dueDate, today, t)}
+            {task.target > 0 ? `${task.current}/${task.target}, ` : ''}
+            {isCompleted(task) || !task.dueDate ? t('completed') : dueText(task.dueDate, today, t)}
           </Text>
         </Pressable>
         <RoundAction task={task} onPress={onAct} />
@@ -46,7 +47,7 @@ export function TimelineRow({ task, today, onPress, onAct }: Props) {
 
 const createStyles = (colors: Colors) =>
   StyleSheet.create({
-    lane: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
+    lane: { paddingVertical: 12 },
     top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     info: { flex: 1, minHeight: 48, justifyContent: 'center' },
     title: { fontSize: 16, fontWeight: '600', color: colors.text },

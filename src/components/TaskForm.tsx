@@ -27,7 +27,9 @@ type Props = {
   onSave: (values: TaskInput) => Promise<void>;
 };
 
-type Errors = { title?: boolean; target?: boolean; steps?: boolean; dueDate?: boolean };
+type Errors = { title?: boolean; target?: boolean; dueDate?: boolean };
+
+const KINDS: TaskKind[] = ['todo', 'counter', 'goal'];
 
 // key yalnızca listedeki satırı ayırt eder; id veritabanındaki adımı gösterir.
 type StepDraft = { key: number; id?: number; title: string };
@@ -35,16 +37,15 @@ type StepDraft = { key: number; id?: number; title: string };
 export function TaskForm({ initial, onCancel, onSave }: Props) {
   const styles = useThemedStyles(createStyles);
   const { colors, isDark, language, t } = useSettings();
-  const [kind, setKind] = useState<TaskKind>(initial?.kind ?? 'count');
+  const [kind, setKind] = useState<TaskKind>(initial?.kind ?? 'todo');
   const [title, setTitle] = useState(initial?.title ?? '');
   const [category, setCategory] = useState<Category>(initial?.category ?? CATEGORIES[0]);
   const [description, setDescription] = useState(initial?.description ?? '');
-  const [target, setTarget] = useState(initial?.kind === 'count' ? String(initial.target) : '');
-  const [steps, setSteps] = useState<StepDraft[]>(() =>
-    initial?.steps.length
-      ? initial.steps.map(({ id, title: stepTitle }, key) => ({ key, id, title: stepTitle }))
-      : [{ key: 0, title: '' }]
+  const [target, setTarget] = useState(initial?.kind === 'goal' ? String(initial.target) : '');
+  const [steps, setSteps] = useState<StepDraft[]>(
+    () => initial?.steps.map(({ id, title: stepTitle }, key) => ({ key, id, title: stepTitle })) ?? []
   );
+  const [multiple, setMultiple] = useState(initial?.multiple ?? false);
   const nextKey = useRef(steps.length);
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? '');
   const [note, setNote] = useState('');
@@ -63,9 +64,8 @@ export function TaskForm({ initial, onCancel, onSave }: Props) {
 
     const nextErrors: Errors = {
       title: !cleanTitle,
-      target: kind === 'count' && targetNumber < 1,
-      steps: kind === 'steps' && filledSteps.length === 0,
-      dueDate: !dueDate,
+      target: kind === 'goal' && targetNumber < 1,
+      dueDate: kind === 'goal' && !dueDate,
     };
     setErrors(nextErrors);
     if (Object.values(nextErrors).some(Boolean)) return;
@@ -77,9 +77,10 @@ export function TaskForm({ initial, onCancel, onSave }: Props) {
         title: cleanTitle,
         category,
         description: description.trim(),
-        target: targetNumber,
-        steps: kind === 'steps' ? filledSteps : [],
-        dueDate,
+        target: kind === 'goal' ? targetNumber : 1,
+        steps: kind === 'todo' ? filledSteps : [],
+        dueDate: kind === 'counter' ? null : dueDate || null,
+        multiple: kind === 'counter' && multiple,
         note: note.trim(),
       });
     } catch (e) {
@@ -145,22 +146,51 @@ export function TaskForm({ initial, onCancel, onSave }: Props) {
           </View>
           {errors.title && <Text style={styles.error}>{t('titleRequired')}</Text>}
 
-          <Text style={styles.section}>{t('target')}</Text>
           {/* Tür sonradan değişmez, girilmiş ilerleme anlamını yitirmesin. */}
           {!initial && (
-            <View style={styles.kind}>
-              <SegmentedControl<TaskKind>
+            <>
+              <Text style={styles.section}>{t('taskType')}</Text>
+              <View style={styles.kinds}>
+                {KINDS.map((item) => {
+                  const selected = item === kind;
+                  return (
+                    <Pressable
+                      key={item}
+                      style={[styles.kind, selected && styles.kindSelected]}
+                      onPress={() => {
+                        setKind(item);
+                        setShowPicker(false);
+                        setErrors({});
+                      }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected }}
+                    >
+                      <Text style={[styles.kindTitle, selected && styles.kindTextSelected]}>{t(`kind_${item}`)}</Text>
+                      <Text style={[styles.kindText, selected && styles.kindTextSelected]}>
+                        {t(`kind_${item}_desc`)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          )}
+
+          {kind === 'counter' && (
+            <View style={styles.block}>
+              <SegmentedControl<'once' | 'many'>
                 options={[
-                  { key: 'count', label: t('kind_count') },
-                  { key: 'steps', label: t('kind_steps') },
+                  { key: 'once', label: t('onceDaily') },
+                  { key: 'many', label: t('manyDaily') },
                 ]}
-                value={kind}
-                onChange={setKind}
+                value={multiple ? 'many' : 'once'}
+                onChange={(value) => setMultiple(value === 'many')}
               />
             </View>
           )}
-          <View style={styles.group}>
-            {kind === 'count' ? (
+
+          {kind === 'goal' && (
+            <View style={[styles.group, styles.block]}>
               <TextInput
                 style={styles.input}
                 value={target}
@@ -171,8 +201,14 @@ export function TaskForm({ initial, onCancel, onSave }: Props) {
                 keyboardType="number-pad"
                 maxLength={6}
               />
-            ) : (
-              <>
+            </View>
+          )}
+          {errors.target && <Text style={styles.error}>{t('targetRequired')}</Text>}
+
+          {kind === 'todo' && (
+            <>
+              <Text style={styles.section}>{t('stepsOptional')}</Text>
+              <View style={styles.group}>
                 {steps.map((step, index) => (
                   <View key={step.key} style={[styles.stepRow, index > 0 && styles.divider]}>
                     <TextInput
@@ -208,22 +244,34 @@ export function TaskForm({ initial, onCancel, onSave }: Props) {
                 >
                   <Text style={styles.addStepText}>+ {t('addStep')}</Text>
                 </Pressable>
-              </>
-            )}
-            <Pressable
-              style={[styles.dateRow, styles.divider]}
-              onPress={() => {
-                Keyboard.dismiss();
-                setShowPicker((visible) => !visible);
-              }}
-              accessibilityRole="button"
-            >
-              <Text style={styles.dateLabel}>{t('dueDate')}</Text>
-              <Text style={styles.dateValue}>{dueDate ? formatDate(dueDate, language) : t('choose')}</Text>
-            </Pressable>
-          </View>
-          {errors.target && <Text style={styles.error}>{t('targetRequired')}</Text>}
-          {errors.steps && <Text style={styles.error}>{t('stepsRequired')}</Text>}
+              </View>
+            </>
+          )}
+
+          {kind !== 'counter' && (
+            <View style={[styles.group, styles.block]}>
+              <Pressable
+                style={styles.dateRow}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setShowPicker((visible) => !visible);
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.dateLabel}>{t(kind === 'todo' ? 'dueDateOptional' : 'dueDate')}</Text>
+                <Text style={styles.dateValue}>{dueDate ? formatDate(dueDate, language) : t('choose')}</Text>
+              </Pressable>
+              {kind === 'todo' && dueDate !== '' && (
+                <Pressable
+                  style={[styles.addStep, styles.divider]}
+                  onPress={() => setDueDate('')}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.removeDate}>{t('clearDate')}</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
           {errors.dueDate && <Text style={styles.error}>{t('dueDateRequired')}</Text>}
 
           {showPicker && (
@@ -297,7 +345,14 @@ const createStyles = (colors: Colors) =>
     },
     dateLabel: { fontSize: 16, fontWeight: 'bold', color: colors.text },
     dateValue: { fontSize: 16, color: colors.text },
-    kind: { marginBottom: 8 },
+    block: { marginTop: 16 },
+    kinds: { gap: 8 },
+    kind: { padding: 12, borderRadius: 12, backgroundColor: colors.soft },
+    kindSelected: { backgroundColor: colors.accent },
+    kindTitle: { fontSize: 16, fontWeight: 'bold', color: colors.text },
+    kindText: { fontSize: 13, color: colors.muted },
+    kindTextSelected: { color: colors.onAccent },
+    removeDate: { fontSize: 15, color: colors.danger },
     stepRow: { flexDirection: 'row', alignItems: 'center' },
     stepInput: { flex: 1 },
     removeStep: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },

@@ -5,12 +5,12 @@ A goal and task tracker built with React Native, Expo and TypeScript. It is a gr
 
 ## Features
 
-- Two kinds of tasks: a numeric target, or a list of steps
+- Three task types: one-off to-dos with optional sub-steps, repeating counters (once or several times a day) and amount goals
 - The most urgent task sits on top; tap the dial to add progress or finish the next step
 - Day plan showing how much is due per day, and a 14-day timeline that marks tasks behind pace
 - Enter a custom amount on the detail screen
 - History and notes tabs across all tasks
-- Dated progress history for numeric tasks
+- Dated progress history for goals and counters
 - Dated notes on each task
 - Finished tasks are grouped at the bottom
 - Overdue tasks are highlighted
