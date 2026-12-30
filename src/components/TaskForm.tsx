@@ -1,10 +1,9 @@
-import DateTimePicker from '@react-native-community/datetimepicker';
-import { useRef, useState } from 'react';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Keyboard,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,9 +15,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useSettings, useThemedStyles } from '../context/SettingsContext';
 import type { Colors } from '../theme/colors';
-import { CATEGORIES, type Category, type TaskInput, type TaskKind } from '../types/task';
-import { formatDate, parseIsoDate, toIsoDate } from '../utils/date';
+import { getLists } from '../db/lists';
+import { DEFAULT_LISTS, type TaskInput, type TaskKind } from '../types/task';
+import { formatDate } from '../utils/date';
+import { listLabel } from '../utils/list';
 import { parseWholeNumber } from '../utils/number';
+import { Calendar } from './Calendar';
 import { SegmentedControl } from './SegmentedControl';
 
 type Props = {
@@ -36,22 +38,35 @@ type StepDraft = { key: number; id?: number; title: string };
 
 export function TaskForm({ initial, onCancel, onSave }: Props) {
   const styles = useThemedStyles(createStyles);
-  const { colors, isDark, language, t } = useSettings();
+  const { colors, language, t } = useSettings();
   const [kind, setKind] = useState<TaskKind>(initial?.kind ?? 'todo');
   const [title, setTitle] = useState(initial?.title ?? '');
-  const [category, setCategory] = useState<Category>(initial?.category ?? CATEGORIES[0]);
+  const [category, setCategory] = useState<string>(initial?.category ?? DEFAULT_LISTS[0]);
+  const db = useSQLiteContext();
+  const [lists, setLists] = useState<string[]>([]);
   const [description, setDescription] = useState(initial?.description ?? '');
   const [target, setTarget] = useState(initial?.kind === 'goal' ? String(initial.target) : '');
   const [steps, setSteps] = useState<StepDraft[]>(
     () => initial?.steps.map(({ id, title: stepTitle }, key) => ({ key, id, title: stepTitle })) ?? []
   );
   const [multiple, setMultiple] = useState(initial?.multiple ?? false);
+  const [weeklyTarget, setWeeklyTarget] = useState(initial?.weeklyTarget ?? 0);
   const nextKey = useRef(steps.length);
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? '');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [showPicker, setShowPicker] = useState(false);
   const saving = useRef(false); // Save'e çift basınca iki kayıt oluşmasın
+
+  useEffect(() => {
+    getLists(db)
+      .then((names) => {
+        setLists(names);
+        // Varsayılan liste silinmişse kalan ilk liste seçilir.
+        setCategory((current) => (names.includes(current) ? current : (names[0] ?? current)));
+      })
+      .catch((e) => console.error('Listeler okunamadı', e));
+  }, [db]);
 
   const handleSave = async () => {
     if (saving.current) return;
@@ -81,6 +96,7 @@ export function TaskForm({ initial, onCancel, onSave }: Props) {
         steps: kind === 'todo' ? filledSteps : [],
         dueDate: kind === 'counter' ? null : dueDate || null,
         multiple: kind === 'counter' && multiple,
+        weeklyTarget: kind === 'counter' ? weeklyTarget : 0,
         note: note.trim(),
       });
     } catch (e) {
@@ -119,7 +135,7 @@ export function TaskForm({ initial, onCancel, onSave }: Props) {
               maxLength={80}
             />
             <View style={[styles.categories, styles.divider]}>
-              {CATEGORIES.map((item) => {
+              {lists.map((item) => {
                 const selected = item === category;
                 return (
                   <Pressable
@@ -129,7 +145,7 @@ export function TaskForm({ initial, onCancel, onSave }: Props) {
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                   >
-                    <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{t(item)}</Text>
+                    <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{listLabel(item, t)}</Text>
                   </Pressable>
                 );
               })}
@@ -186,6 +202,25 @@ export function TaskForm({ initial, onCancel, onSave }: Props) {
                 value={multiple ? 'many' : 'once'}
                 onChange={(value) => setMultiple(value === 'many')}
               />
+              <Text style={styles.section}>{t('weeklyGoal')}</Text>
+              <View style={styles.weekGoals}>
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((days) => {
+                  const selected = days === weeklyTarget;
+                  return (
+                    <Pressable
+                      key={days}
+                      style={[styles.weekGoal, selected && styles.chipSelected]}
+                      onPress={() => setWeeklyTarget(days)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected }}
+                    >
+                      <Text style={[styles.chipText, selected && styles.chipTextSelected]} numberOfLines={1}>
+                        {days === 0 ? t('none') : days}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
           )}
 
@@ -274,17 +309,13 @@ export function TaskForm({ initial, onCancel, onSave }: Props) {
           )}
           {errors.dueDate && <Text style={styles.error}>{t('dueDateRequired')}</Text>}
 
-          {showPicker && (
-            <DateTimePicker
-              value={dueDate ? parseIsoDate(dueDate) : new Date()}
-              mode="date"
-              themeVariant={isDark ? 'dark' : 'light'}
-              display={Platform.OS === 'ios' ? 'inline' : 'default'}
-              onValueChange={(_event, date) => {
+          {showPicker && kind !== 'counter' && (
+            <Calendar
+              value={dueDate}
+              onChange={(date) => {
                 setShowPicker(false);
-                setDueDate(toIsoDate(date));
+                setDueDate(date);
               }}
-              onDismiss={() => setShowPicker(false)}
             />
           )}
 
@@ -346,6 +377,8 @@ const createStyles = (colors: Colors) =>
     dateLabel: { fontSize: 16, fontWeight: 'bold', color: colors.text },
     dateValue: { fontSize: 16, color: colors.text },
     block: { marginTop: 16 },
+    weekGoals: { flexDirection: 'row', gap: 6 },
+    weekGoal: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: colors.soft },
     kinds: { gap: 8 },
     kind: { padding: 12, borderRadius: 12, backgroundColor: colors.soft },
     kindSelected: { backgroundColor: colors.accent },

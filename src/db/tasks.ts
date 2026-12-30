@@ -20,6 +20,7 @@ const SELECT_TASKS = `
     t.done_at IS NOT NULL AS done,
     t.daily_multiple AS multiple,
     t.pinned,
+    t.weekly_target AS weeklyTarget,
     (SELECT s.id FROM steps s WHERE s.task_id = t.id AND s.done_at IS NULL ORDER BY s.position, s.id LIMIT 1)
       AS nextStepId,
     (SELECT s.title FROM steps s WHERE s.task_id = t.id AND s.done_at IS NULL ORDER BY s.position, s.id LIMIT 1)
@@ -117,15 +118,16 @@ async function syncTodo(db: SQLiteDatabase, taskId: number) {
 // Kendi transaction'ını açmaz; çağıran açmalıdır.
 export async function insertTaskRows(db: SQLiteDatabase, task: TaskInput) {
   const { lastInsertRowId } = await db.runAsync(
-    `INSERT INTO tasks (kind, title, description, category, target, due_date, daily_multiple)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO tasks (kind, title, description, category, target, due_date, daily_multiple, weekly_target)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     task.kind,
     task.title,
     task.description,
     task.category,
     storedTarget(task),
     task.dueDate,
-    task.multiple ? 1 : 0
+    task.multiple ? 1 : 0,
+    task.weeklyTarget
   );
   for (const [position, step] of task.steps.entries()) {
     await db.runAsync(
@@ -148,7 +150,7 @@ export function insertTask(db: SQLiteDatabase, task: TaskInput) {
 export function updateTask(db: SQLiteDatabase, id: number, task: TaskInput) {
   return db.withTransactionAsync(async () => {
     const result = await db.runAsync(
-      `UPDATE tasks SET title = ?, description = ?, category = ?, target = ?, due_date = ?, daily_multiple = ?
+      `UPDATE tasks SET title = ?, description = ?, category = ?, target = ?, due_date = ?, daily_multiple = ?, weekly_target = ?
        WHERE id = ?`,
       task.title,
       task.description,
@@ -156,6 +158,7 @@ export function updateTask(db: SQLiteDatabase, id: number, task: TaskInput) {
       storedTarget(task),
       task.dueDate,
       task.multiple ? 1 : 0,
+      task.weeklyTarget,
       id
     );
     if (result.changes === 0) throw new Error(`Görev bulunamadı: ${id}`);

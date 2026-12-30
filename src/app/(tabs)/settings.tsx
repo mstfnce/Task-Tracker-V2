@@ -1,7 +1,8 @@
 import Constants from 'expo-constants';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ListManager } from '../../components/ListManager';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { LANGUAGES, THEMES, useSettings, useThemedStyles } from '../../context/SettingsContext';
 import { ACCENTS, swatchColor, type Colors } from '../../theme/colors';
@@ -13,7 +14,8 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <View style={styles.content}>
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading} accessibilityRole="header">
           {t('settings')}
         </Text>
@@ -47,10 +49,13 @@ export default function SettingsScreen() {
           value={settings.language}
           onChange={(value) => setSetting('language', value)}
         />
+        <Text style={styles.section}>{t('lists')}</Text>
+        <ListManager />
         <Text style={styles.version}>
           {t('version')} {Constants.expoConfig?.version}
         </Text>
-      </View>
+      </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -58,7 +63,8 @@ export default function SettingsScreen() {
 const createStyles = (colors: Colors) =>
   StyleSheet.create({
     container: { flex: 1 },
-    content: { paddingHorizontal: 20, paddingTop: 12 },
+    flex: { flex: 1 },
+    content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 32 },
     heading: { marginTop: 8, fontSize: 30, fontWeight: 'bold', color: colors.text },
     swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     swatch: {

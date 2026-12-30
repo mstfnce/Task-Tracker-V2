@@ -1,16 +1,17 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { Category, TaskKind } from '../types/task';
+import type { TaskKind } from '../types/task';
 import { toIsoDate } from '../utils/date';
 import { insertTaskRows } from './tasks';
 
 type Demo = {
   kind: TaskKind;
   title: string;
-  category: Category;
+  category: string;
   due?: number; // bugünden kaç gün sonra
   target?: number;
   multiple?: boolean;
+  weekly?: number;
   steps?: string[];
   doneSteps?: number;
   done?: boolean;
@@ -39,6 +40,7 @@ const DEMO: Demo[] = [
     title: 'Spor',
     category: 'Health',
     age: 20,
+    weekly: 3,
     progress: [[12, 1], [9, 1], [6, 1], [4, 1], [3, 1], [1, 1]],
   },
   {
@@ -97,6 +99,7 @@ async function insertDemo(db: SQLiteDatabase) {
       target: demo.target ?? 1,
       dueDate: demo.due === undefined ? null : fromToday(demo.due),
       multiple: demo.multiple ?? false,
+      weeklyTarget: demo.weekly ?? 0,
       steps: (demo.steps ?? []).map((title) => ({ title })),
       note: demo.note,
     });

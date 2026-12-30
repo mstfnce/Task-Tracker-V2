@@ -23,9 +23,10 @@ import {
   setTaskDone,
 } from '../../../db/tasks';
 import type { Colors } from '../../../theme/colors';
-import { getPercent, isCompleted, isOverdue, type Note, type ProgressEntry, type Step, type Task } from '../../../types/task';
+import { daysThisWeek, getPercent, isCompleted, isOverdue, type Note, type ProgressEntry, type Step, type Task } from '../../../types/task';
 import { formatDate, formatTimestamp, toIsoDate } from '../../../utils/date';
 import { vibrate } from '../../../utils/haptics';
+import { listLabel } from '../../../utils/list';
 import { parseWholeNumber } from '../../../utils/number';
 
 type Details = { task: Task; steps: Step[]; history: ProgressEntry[]; notes: Note[] };
@@ -146,7 +147,7 @@ export default function TaskDetailScreen() {
                 <Text style={styles.info}>
                   {task.current}/{task.target}
                 </Text>
-                <Text style={styles.info}>{t(task.category)}</Text>
+                <Text style={styles.info}>{listLabel(task.category, t)}</Text>
                 <Text style={styles.percent}>{percent}%</Text>
               </View>
             </View>
@@ -183,6 +184,13 @@ export default function TaskDetailScreen() {
                 <Text style={styles.groupTitle}>{t('last7')}</Text>
                 <View style={[styles.groupBody, styles.divider]}>
                   <WeekDots week={task.week} today={toIsoDate(new Date())} />
+                  {task.weeklyTarget > 0 && (
+                    <Text style={styles.bodyText}>
+                      {t('weekProgress')
+                        .replace('{done}', String(daysThisWeek(task.week, toIsoDate(new Date()))))
+                        .replace('{target}', String(task.weeklyTarget))}
+                    </Text>
+                  )}
                   <View style={styles.row}>
                     <Text style={styles.info}>{t('totalDays').replace('{n}', String(task.activeDays))}</Text>
                     {task.multiple && (
