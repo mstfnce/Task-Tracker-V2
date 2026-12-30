@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CategoryFilter } from '../../components/CategoryFilter';
 import { CounterRow } from '../../components/CounterRow';
 import { Dial } from '../../components/Dial';
 import { ExpandableRow } from '../../components/ExpandableRow';
@@ -21,13 +22,24 @@ import {
   getTasks,
   purgeDeletedTasks,
   restoreTask,
+  setPinned,
   setStepDone,
   setTaskDone,
 } from '../../db/tasks';
 import type { Colors } from '../../theme/colors';
-import { byDueDate, daysBetween, getPercent, isCompleted, type Task } from '../../types/task';
+import {
+  byDueDate,
+  byPinned,
+  CATEGORIES,
+  daysBetween,
+  getPercent,
+  isCompleted,
+  type Category,
+  type Task,
+} from '../../types/task';
 import { parseIsoDate, toIsoDate } from '../../utils/date';
 import { dueText } from '../../utils/due';
+import { vibrate } from '../../utils/haptics';
 
 type HomeView = 'plan' | 'timeline';
 type Tap = { taskId: number; stepId: number | null; type: 'step' | 'done' | 'amount' };
@@ -50,6 +62,7 @@ export default function HomeScreen() {
   const [taps, setTaps] = useState<Tap[]>([]);
   const [showDone, setShowDone] = useState(false);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [filter, setFilter] = useState<Category | null>(null);
   const busy = useRef(false); // kayıt bitmeden gelen ikinci dokunuş eski veriyle işlem yapmasın
 
   const load = useCallback(async () => {
@@ -110,6 +123,7 @@ export default function HomeScreen() {
       if (stepId !== null) await setStepDone(db, stepId, true);
       else if (type === 'done') await setTaskDone(db, task.id, true);
       else await addProgress(db, task.id, 1);
+      vibrate();
       setTaps((prev) => [...prev, { taskId: task.id, stepId, type }]);
     });
 
@@ -120,17 +134,21 @@ export default function HomeScreen() {
       if (last.stepId !== null) await setStepDone(db, last.stepId, false);
       else if (last.type === 'done') await setTaskDone(db, last.taskId, false);
       else await addProgress(db, last.taskId, -1);
+      vibrate();
       setTaps((prev) => prev.slice(0, -1));
       setFocusId(last.taskId);
     });
   };
 
   const today = toIsoDate(new Date());
-  const all = tasks ?? [];
+  // Kategoride görev kalmadıysa filtre kendiliğinden kalkar.
+  const categories = CATEGORIES.filter((item) => tasks?.some((task) => task.category === item));
+  const category = filter && categories.includes(filter) ? filter : null;
+  const all = (tasks ?? []).filter((task) => category === null || task.category === category);
   // Sayaçların bitişi yok; üst kart, pist ve bitenler yapılacak ve hedeflerden oluşur.
-  const open = all.filter((task) => task.kind !== 'counter' && !isCompleted(task)).sort(byDueDate);
+  const open = all.filter((task) => task.kind !== 'counter' && !isCompleted(task)).sort(byPinned);
   const done = all.filter(isCompleted).sort(byDueDate);
-  const counters = all.filter((task) => task.kind === 'counter');
+  const counters = all.filter((task) => task.kind === 'counter').sort(byPinned);
   const hero = open.find((task) => task.id === focusId) ?? open[0];
   const daysLeft = (task: Task) => (task.dueDate ? daysBetween(today, task.dueDate) : null);
   // Üstteki görev listede de kalır ki dokunulan satır kaybolmasın. İleri bir günde yapılacak iş
@@ -155,6 +173,13 @@ export default function HomeScreen() {
   };
   const rowProps = (task: Task) => ({
     expanded: expandedId === task.id,
+    pinned: task.pinned,
+    onPin: () =>
+      change(async () => {
+        await setPinned(db, task.id, !task.pinned);
+        vibrate();
+        setExpandedId(null);
+      }),
     onDetails: () => openTask(task.id),
   });
 
@@ -251,6 +276,7 @@ export default function HomeScreen() {
             onChange={setView}
           />
         </View>
+        {categories.length > 1 && <CategoryFilter categories={categories} value={category} onChange={setFilter} />}
 
         <Animated.View style={[styles.list, { opacity: listFade }]}>
           {view === 'plan' ? (

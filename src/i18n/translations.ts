@@ -1,5 +1,9 @@
 const en = {
   paceHint: '{n} a day is enough',
+  pin: 'Pin to top',
+  unpin: 'Unpin',
+  allCategories: 'All',
+  version: 'Version',
   goalActivity: 'Today +{today}, worked on {days} days',
   seeDetails: 'See details',
   week1: '1 week',
@@ -112,6 +116,10 @@ export type TranslationKey = keyof typeof en;
 
 const tr: Record<TranslationKey, string> = {
   paceHint: 'günde {n} yeter',
+  pin: 'Yukarı sabitle',
+  unpin: 'Sabitlemeyi kaldır',
+  allCategories: 'Tümü',
+  version: 'Sürüm',
   goalActivity: 'Bugün +{today}, toplam {days} gün çalıştın',
   seeDetails: 'Detayları gör',
   week1: '1 hafta',

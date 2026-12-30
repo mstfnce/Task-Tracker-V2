@@ -82,6 +82,9 @@ const MIGRATIONS = [
   DROP TABLE tasks;
   ALTER TABLE tasks_new RENAME TO tasks;
   `,
+  `
+  ALTER TABLE tasks ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export async function initDatabase(db: SQLiteDatabase) {

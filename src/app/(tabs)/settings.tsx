@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -46,6 +47,9 @@ export default function SettingsScreen() {
           value={settings.language}
           onChange={(value) => setSetting('language', value)}
         />
+        <Text style={styles.version}>
+          {t('version')} {Constants.expoConfig?.version}
+        </Text>
       </View>
     </SafeAreaView>
   );
@@ -72,5 +76,6 @@ const createStyles = (colors: Colors) =>
     swatchSelected: { borderColor: colors.text },
     dot: { width: 24, height: 24, borderRadius: 12 },
     swatchText: { fontSize: 14, fontWeight: '600', color: colors.text },
+    version: { marginTop: 32, textAlign: 'center', fontSize: 13, color: colors.muted },
     section: { marginTop: 24, marginBottom: 8, fontSize: 14, color: colors.muted },
   });

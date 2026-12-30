@@ -14,6 +14,7 @@ export type Task = {
   nextStepId: number | null; // sıradaki alt adım
   nextStep: string | null;
   done: boolean; // yalnızca todo
+  pinned: boolean; // listelerde en üstte durur
   multiple: boolean; // sayaç günde birden fazla sayılabilir mi
   today: number; // sayacın bugünkü değeri
   activeDays: number; // sayacın en az bir kez sayıldığı gün sayısı
@@ -60,6 +61,11 @@ export function getOverallPercent(tasks: Task[]) {
 // Bitiş tarihine göre; tarihsizler sona, eşitlikte önce eklenen.
 export function byDueDate(a: Task, b: Task) {
   return (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || a.id - b.id;
+}
+
+// Sabitlenenler önce, kendi aralarında bitiş tarihine göre.
+export function byPinned(a: Task, b: Task) {
+  return Number(b.pinned) - Number(a.pinned) || byDueDate(a, b);
 }
 
 // UTC üzerinden sayılır ki yaz saati geçişi gün sayısını kaydırmasın.
