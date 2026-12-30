@@ -18,12 +18,15 @@ import {
   getRecentProgress,
   getSteps,
   getTask,
+  setPinned,
   setStepDone,
   setTaskDone,
 } from '../../../db/tasks';
 import type { Colors } from '../../../theme/colors';
-import { getPercent, isCompleted, isOverdue, type Note, type ProgressEntry, type Step, type Task } from '../../../types/task';
+import { daysThisWeek, getPercent, isCompleted, isOverdue, type Note, type ProgressEntry, type Step, type Task } from '../../../types/task';
 import { formatDate, formatTimestamp, toIsoDate } from '../../../utils/date';
+import { vibrate } from '../../../utils/haptics';
+import { listLabel } from '../../../utils/list';
 import { parseWholeNumber } from '../../../utils/number';
 
 type Details = { task: Task; steps: Step[]; history: ProgressEntry[]; notes: Note[] };
@@ -76,6 +79,7 @@ export default function TaskDetailScreen() {
     try {
       await action();
       saved = true;
+      vibrate();
     } catch (e) {
       console.error('Değişiklik kaydedilemedi', e);
       Alert.alert(t('failed'));
@@ -125,6 +129,14 @@ export default function TaskDetailScreen() {
           <Text style={styles.heading} accessibilityRole="header">
             {task.title}
           </Text>
+          <Pressable
+            style={styles.pin}
+            onPress={() => change(() => setPinned(db, taskId, !task.pinned))}
+            accessibilityRole="button"
+            accessibilityState={{ selected: task.pinned }}
+          >
+            <Text style={styles.pinText}>{t(task.pinned ? 'unpin' : 'pin')}</Text>
+          </Pressable>
 
           {(task.kind === 'goal' || steps.length > 0) && (
           <View style={styles.group}>
@@ -135,7 +147,7 @@ export default function TaskDetailScreen() {
                 <Text style={styles.info}>
                   {task.current}/{task.target}
                 </Text>
-                <Text style={styles.info}>{t(task.category)}</Text>
+                <Text style={styles.info}>{listLabel(task.category, t)}</Text>
                 <Text style={styles.percent}>{percent}%</Text>
               </View>
             </View>
@@ -172,6 +184,13 @@ export default function TaskDetailScreen() {
                 <Text style={styles.groupTitle}>{t('last7')}</Text>
                 <View style={[styles.groupBody, styles.divider]}>
                   <WeekDots week={task.week} today={toIsoDate(new Date())} />
+                  {task.weeklyTarget > 0 && (
+                    <Text style={styles.bodyText}>
+                      {t('weekProgress')
+                        .replace('{done}', String(daysThisWeek(task.week, toIsoDate(new Date()))))
+                        .replace('{target}', String(task.weeklyTarget))}
+                    </Text>
+                  )}
                   <View style={styles.row}>
                     <Text style={styles.info}>{t('totalDays').replace('{n}', String(task.activeDays))}</Text>
                     {task.multiple && (
@@ -296,6 +315,15 @@ const createStyles = (colors: Colors) =>
     delete: { color: colors.danger },
     content: { paddingHorizontal: 24, paddingBottom: 32, gap: 16 },
     heading: { marginTop: 8, fontSize: 30, fontWeight: 'bold', color: colors.text },
+    pin: {
+      minHeight: 44,
+      alignSelf: 'flex-start',
+      justifyContent: 'center',
+      paddingHorizontal: 14,
+      borderRadius: 22,
+      backgroundColor: colors.soft,
+    },
+    pinText: { fontSize: 14, fontWeight: '600', color: colors.text },
     group: {
       borderWidth: 1,
       borderColor: colors.border,

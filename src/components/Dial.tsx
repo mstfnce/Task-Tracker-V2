@@ -4,7 +4,7 @@ import Svg, { Circle } from 'react-native-svg';
 
 import { useSettings } from '../context/SettingsContext';
 
-const SIZE = 196;
+const SIZE = 172;
 const WIDTH = 12;
 const RADIUS = (SIZE - WIDTH) / 2;
 const LENGTH = 2 * Math.PI * RADIUS;

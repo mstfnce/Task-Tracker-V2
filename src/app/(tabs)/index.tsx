@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CategoryFilter } from '../../components/CategoryFilter';
 import { CounterRow } from '../../components/CounterRow';
 import { Dial } from '../../components/Dial';
 import { ExpandableRow } from '../../components/ExpandableRow';
@@ -15,19 +16,29 @@ import { TimelineRow } from '../../components/TimelineRow';
 import { UndoBar } from '../../components/UndoBar';
 import { useFadeIn } from '../../components/useFadeIn';
 import { useSettings, useThemedStyles } from '../../context/SettingsContext';
+import { getLists } from '../../db/lists';
 import {
   addProgress,
   getLastDeletedTask,
   getTasks,
   purgeDeletedTasks,
   restoreTask,
+  setPinned,
   setStepDone,
   setTaskDone,
 } from '../../db/tasks';
 import type { Colors } from '../../theme/colors';
-import { byDueDate, daysBetween, getPercent, isCompleted, type Task } from '../../types/task';
+import {
+  byDueDate,
+  byPinned,
+  daysBetween,
+  getPercent,
+  isCompleted,
+  type Task,
+} from '../../types/task';
 import { parseIsoDate, toIsoDate } from '../../utils/date';
 import { dueText } from '../../utils/due';
+import { vibrate } from '../../utils/haptics';
 
 type HomeView = 'plan' | 'timeline';
 type Tap = { taskId: number; stepId: number | null; type: 'step' | 'done' | 'amount' };
@@ -50,11 +61,14 @@ export default function HomeScreen() {
   const [taps, setTaps] = useState<Tap[]>([]);
   const [showDone, setShowDone] = useState(false);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [filter, setFilter] = useState<string | null>(null);
+  const [lists, setLists] = useState<string[]>([]);
   const busy = useRef(false); // kayıt bitmeden gelen ikinci dokunuş eski veriyle işlem yapmasın
 
   const load = useCallback(async () => {
     try {
       setTasks(await getTasks(db));
+      setLists(await getLists(db));
       setDeleted(await getLastDeletedTask(db));
       setError(false);
     } catch (e) {
@@ -110,6 +124,7 @@ export default function HomeScreen() {
       if (stepId !== null) await setStepDone(db, stepId, true);
       else if (type === 'done') await setTaskDone(db, task.id, true);
       else await addProgress(db, task.id, 1);
+      vibrate();
       setTaps((prev) => [...prev, { taskId: task.id, stepId, type }]);
     });
 
@@ -120,17 +135,21 @@ export default function HomeScreen() {
       if (last.stepId !== null) await setStepDone(db, last.stepId, false);
       else if (last.type === 'done') await setTaskDone(db, last.taskId, false);
       else await addProgress(db, last.taskId, -1);
+      vibrate();
       setTaps((prev) => prev.slice(0, -1));
       setFocusId(last.taskId);
     });
   };
 
   const today = toIsoDate(new Date());
-  const all = tasks ?? [];
+  // Listede görev kalmadıysa filtre kendiliğinden kalkar.
+  const categories = lists.filter((item) => tasks?.some((task) => task.category === item));
+  const category = filter && categories.includes(filter) ? filter : null;
+  const all = (tasks ?? []).filter((task) => category === null || task.category === category);
   // Sayaçların bitişi yok; üst kart, pist ve bitenler yapılacak ve hedeflerden oluşur.
-  const open = all.filter((task) => task.kind !== 'counter' && !isCompleted(task)).sort(byDueDate);
+  const open = all.filter((task) => task.kind !== 'counter' && !isCompleted(task)).sort(byPinned);
   const done = all.filter(isCompleted).sort(byDueDate);
-  const counters = all.filter((task) => task.kind === 'counter');
+  const counters = all.filter((task) => task.kind === 'counter').sort(byPinned);
   const hero = open.find((task) => task.id === focusId) ?? open[0];
   const daysLeft = (task: Task) => (task.dueDate ? daysBetween(today, task.dueDate) : null);
   // Üstteki görev listede de kalır ki dokunulan satır kaybolmasın. İleri bir günde yapılacak iş
@@ -155,6 +174,13 @@ export default function HomeScreen() {
   };
   const rowProps = (task: Task) => ({
     expanded: expandedId === task.id,
+    pinned: task.pinned,
+    onPin: () =>
+      change(async () => {
+        await setPinned(db, task.id, !task.pinned);
+        vibrate();
+        setExpandedId(null);
+      }),
     onDetails: () => openTask(task.id),
   });
 
@@ -168,13 +194,13 @@ export default function HomeScreen() {
   return (
     <View style={styles.flex}>
       <ScrollView style={styles.flex}>
-        <View style={[styles.hero, { paddingTop: insets.top + 24 }]}>
+        <View style={[styles.hero, { paddingTop: insets.top + 10 }]}>
           {/* Her parçanın yeri sabit; görev değişince alanın boyu oynamaz. */}
           <Animated.View style={[styles.heroBody, { opacity: heroFade }]}>
             {hero ? (
               <>
                 <Pressable style={styles.titleSlot} onPress={() => openTask(hero.id)} accessibilityRole="button">
-                  <Text style={styles.heroTitle} accessibilityRole="header" numberOfLines={2}>
+                  <Text style={styles.heroTitle} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
                     {hero.title}
                   </Text>
                 </Pressable>
@@ -234,7 +260,7 @@ export default function HomeScreen() {
                     {date.toLocaleDateString(locale, { weekday: 'short' })}
                   </Text>
                   <Text style={[styles.dayNumber, selected && styles.dayTextSelected]}>{date.getDate()}</Text>
-                  <View style={[styles.dot, due && styles.dotDue]} />
+                  <View style={[styles.dot, due && (selected ? styles.dotSelected : styles.dotDue)]} />
                 </Pressable>
               );
             })}
@@ -251,6 +277,7 @@ export default function HomeScreen() {
             onChange={setView}
           />
         </View>
+        {categories.length > 1 && <CategoryFilter categories={categories} value={category} onChange={setFilter} />}
 
         <Animated.View style={[styles.list, { opacity: listFade }]}>
           {view === 'plan' ? (
@@ -362,16 +389,16 @@ const createStyles = (colors: Colors) =>
       backgroundColor: colors.hero,
     },
     heroTitle: { fontSize: 28, lineHeight: 33, fontWeight: '800', textAlign: 'center', color: colors.heroText },
-    heroBody: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', minHeight: 398 },
-    titleSlot: { minHeight: 66, justifyContent: 'flex-end' },
-    undoSlot: { minHeight: 44, marginTop: 4 },
-    heroWhen: { minHeight: 20, marginTop: 4, fontSize: 15, fontWeight: '500', color: colors.heroAccent },
-    dial: { marginTop: 16 },
-    step: { minHeight: 22, marginTop: 12, fontSize: 16, fontWeight: 'bold', textAlign: 'center', color: colors.heroText },
+    heroBody: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', minHeight: 326 },
+    titleSlot: { minHeight: 34, justifyContent: 'flex-end' },
+    undoSlot: { minHeight: 36 },
+    heroWhen: { minHeight: 20, marginTop: 2, fontSize: 15, fontWeight: '500', color: colors.heroAccent },
+    dial: { marginTop: 12 },
+    step: { minHeight: 22, marginTop: 8, fontSize: 16, fontWeight: 'bold', textAlign: 'center', color: colors.heroText },
     details: {
-      minHeight: 48,
-      marginTop: 14,
-      paddingHorizontal: 32,
+      minHeight: 44,
+      marginTop: 8,
+      paddingHorizontal: 30,
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: 24,
@@ -379,7 +406,7 @@ const createStyles = (colors: Colors) =>
     },
     detailsPressed: { transform: [{ scale: 0.95 }] },
     detailsText: { fontSize: 18, fontWeight: 'bold', color: colors.onDial },
-    link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+    link: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 12 },
     linkText: { fontSize: 15, fontWeight: '600', textDecorationLine: 'underline', color: colors.heroText },
     week: { flexDirection: 'row', gap: 5, paddingHorizontal: 14, paddingTop: 16 },
     day: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 16, backgroundColor: colors.soft },
@@ -388,7 +415,8 @@ const createStyles = (colors: Colors) =>
     dayNumber: { fontSize: 20, fontWeight: '800', color: colors.text },
     dayTextSelected: { color: colors.onStrong },
     dot: { width: 6, height: 6, borderRadius: 3, marginTop: 3 },
-    dotDue: { backgroundColor: colors.danger },
+    dotDue: { backgroundColor: colors.strong },
+    dotSelected: { backgroundColor: colors.onStrong },
     switch: { margin: 14 },
     list: { paddingHorizontal: 16, paddingBottom: 16 },
     hint: { marginBottom: 8, fontSize: 13, color: colors.muted },

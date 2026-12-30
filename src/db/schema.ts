@@ -82,6 +82,23 @@ const MIGRATIONS = [
   DROP TABLE tasks;
   ALTER TABLE tasks_new RENAME TO tasks;
   `,
+  `
+  ALTER TABLE tasks ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+  `,
+  // Sayaçta haftada hedeflenen gün sayısı; 0 hedef yok demek.
+  `
+  ALTER TABLE tasks ADD COLUMN weekly_target INTEGER NOT NULL DEFAULT 0;
+  `,
+  // Kategoriler artık kullanıcının yönettiği listeler; görevdeki category sütunu liste adını tutar.
+  `
+  CREATE TABLE lists (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+  );
+
+  INSERT INTO lists (name) VALUES ('Personal'), ('Work'), ('Health'), ('Education');
+  INSERT OR IGNORE INTO lists (name) SELECT DISTINCT category FROM tasks;
+  `,
 ];
 
 export async function initDatabase(db: SQLiteDatabase) {

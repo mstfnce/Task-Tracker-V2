@@ -6,7 +6,7 @@ export type Task = {
   kind: TaskKind;
   title: string;
   description: string;
-  category: Category;
+  category: string; // liste adı
   current: number; // goal: miktar, todo: biten alt adım, counter: toplam
   target: number; // goal: hedef, todo: alt adım sayısı (0 olabilir)
   dueDate: string | null; // YYYY-MM-DD; sayaçta hep null
@@ -14,8 +14,10 @@ export type Task = {
   nextStepId: number | null; // sıradaki alt adım
   nextStep: string | null;
   done: boolean; // yalnızca todo
+  pinned: boolean; // listelerde en üstte durur
   multiple: boolean; // sayaç günde birden fazla sayılabilir mi
   today: number; // sayacın bugünkü değeri
+  weeklyTarget: number; // sayacın haftalık gün hedefi; 0 ise yok
   activeDays: number; // sayacın en az bir kez sayıldığı gün sayısı
   week: string[]; // son 7 günde sayılan günler
 };
@@ -26,13 +28,13 @@ export type ProgressEntry = { id: number; amount: number; createdAt: string };
 
 export type Note = { id: number; text: string; createdAt: string };
 
-export type TaskInput = Pick<Task, 'kind' | 'title' | 'description' | 'category' | 'target' | 'dueDate' | 'multiple'> & {
+export type TaskInput = Pick<Task, 'kind' | 'title' | 'description' | 'category' | 'target' | 'dueDate' | 'multiple' | 'weeklyTarget'> & {
   steps: { id?: number; title: string }[];
   note?: string; // yalnızca oluştururken yazılan ilk not
 };
 
-export const CATEGORIES = ['Personal', 'Work', 'Health', 'Education'] as const;
-export type Category = (typeof CATEGORIES)[number];
+// Hazır gelen listeler; adları veritabanında İngilizce durur, ekranda çevrilir.
+export const DEFAULT_LISTS = ['Personal', 'Work', 'Health', 'Education'] as const;
 
 export function isCompleted(task: Task) {
   if (task.kind === 'todo') return task.done;
@@ -60,6 +62,17 @@ export function getOverallPercent(tasks: Task[]) {
 // Bitiş tarihine göre; tarihsizler sona, eşitlikte önce eklenen.
 export function byDueDate(a: Task, b: Task) {
   return (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || a.id - b.id;
+}
+
+// Sabitlenenler önce, kendi aralarında bitiş tarihine göre.
+export function byPinned(a: Task, b: Task) {
+  return Number(b.pinned) - Number(a.pinned) || byDueDate(a, b);
+}
+
+// Pazartesiden başlayan bu haftada sayacın sayıldığı gün sayısı.
+export function daysThisWeek(week: string[], today: string) {
+  const weekday = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7; // pazartesi 0
+  return week.filter((day) => daysBetween(day, today) <= weekday).length;
 }
 
 // UTC üzerinden sayılır ki yaz saati geçişi gün sayısını kaydırmasın.

@@ -25,7 +25,7 @@ export type Colors = {
   danger: string;
 };
 
-export const ACCENTS = ['yellow', 'olive', 'navy', 'chestnut', 'anthracite'] as const;
+export const ACCENTS = ['yellow', 'olive', 'navy', 'chestnut', 'anthracite', 'black'] as const;
 export type Accent = (typeof ACCENTS)[number];
 
 const INK = '#1C1A12';
@@ -82,6 +82,15 @@ const PALETTES: Record<Accent, Palette> = {
     lightDial: [WHITE, '#2F3033'],
     darkAccent: ['#C5C7CC', '#1B1C1F'],
   },
+  black: {
+    light: ['#FFFFFF', '#000000', '#5E5E63', '#EFEFF0', '#E2E2E4'],
+    dark: ['#000000', '#F2F2F2', '#A1A1A6', '#121212', '#262626'],
+    color: '#000000',
+    onColor: WHITE,
+    lightDial: [WHITE, '#000000'],
+    // Siyahın yanındaki soluk buz mavisi; halka ve vurgular bunu kullanır.
+    darkAccent: ['#9FB4C7', '#0D1620'],
+  },
 };
 
 export const swatchColor = (accent: Accent) => PALETTES[accent].color;
@@ -94,6 +103,8 @@ export function getColors(accent: Accent, isDark: boolean): Colors {
   const [dial, onDial] = isDark ? [WHITE, accent === 'yellow' ? INK : palette.color] : palette.lightDial;
   // Açık sarı zeminde sarı okunmaz; orada koyu öğeler siyah kalır.
   const [strong, onStrong] = !isDark && accent === 'yellow' ? palette.lightDial : [main, onMain];
+  // Siyah tema açıkken de tek renk kalmasın: seçili öğeler ve üst karttaki vurgu buz mavisi.
+  const tint = accent === 'black' ? palette.darkAccent : null;
   const ring = !isDark && accent === 'yellow' ? INK : palette.darkAccent[0];
   const hero = isDark ? soft : palette.color;
   const heroText = isDark ? text : palette.onColor;
@@ -105,17 +116,17 @@ export function getColors(accent: Accent, isDark: boolean): Colors {
     soft,
     border,
     surface: isDark ? soft : WHITE,
-    accent: main,
-    onAccent: onMain,
+    accent: tint ? tint[0] : main,
+    onAccent: tint ? tint[1] : onMain,
     hero,
     heroText,
-    heroAccent: isDark ? main : heroText,
+    heroAccent: tint ? tint[0] : isDark ? main : heroText,
     dial,
     onDial,
     ring,
     dialTrack: `${ring}40`, // %25 saydam
-    strong,
-    onStrong,
+    strong: tint ? tint[0] : strong,
+    onStrong: tint ? tint[1] : onStrong,
     lane: border,
     lanePast: isDark ? '#45231F' : '#F8D6D2',
     success: isDark ? '#6FD3A0' : '#1F7A4D',
